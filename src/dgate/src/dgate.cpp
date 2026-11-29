@@ -1296,11 +1296,13 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261102	mvh	Now really prevent multiple triggers of backupschedule
 20261104        mvh     Cap lua system call in Linux to 512(Marek Figielski, vanilla pl)
 20261116        mvh     Added checkaccess items ca_nprint and ca_ncommit
+20261119        mvh     ca_nprint and ca_ncommit where not in opname[] list and were not read (Marcin)
+20261122        mvh     Skip dicom test on .dcm files
 
 ENDOFUPDATEHISTORY
 */
 
-#define DGATE_VERSION "1.5.0g5"
+#define DGATE_VERSION "1.5.0g6"
 
 //#define DO_LEAK_DETECTION	1
 //#define DO_VIOLATION_DETECTION	1
@@ -2051,7 +2053,8 @@ BOOL checkaccess(int op, unsigned int ip, char *ip6=NULL)
 { static const char *opname[] = { "", "Archive", "Change", "Move", "Remote",
                                   "Script", "Status", "Store", "Wado", "Zip",
 				  "Stow", "Delete", 
-				  "Cverification", "Cfind", "Cmove", "Cget", "Cstore" , "Cmovedest"
+				  "Cverification", "Cfind", "Cmove", "Cget", "Cstore" , "Cmovedest", 
+				  "Nprint", "NCommit"
                                 };
   char addr[64], key[64], list[1026], map[1026], szRootSC[64];
   map[0]=0;
@@ -4204,7 +4207,8 @@ AddImageFile(char *filename, char *NewPatid, ExtendedPDU_Service *PDU, Database	
 	// test if valid dicom except for files with extension .v2 (DICOM without header)
 	p = strrchr(filename, '.');
 	int nv2 = p?strcmp(p, ".v2"):1;
-	if (nv2!=0)
+	int ndcm = p?strcmp(p, ".dcm"):1;
+	if (nv2!=NULL && ndcm!=NULL)
 		{ if (dTestDICOM(filename)==0) 
 			{ 
 			OperatorConsole.printf("***[AddImageFile] %s -FAILED: not a DICOM file\n", filename);

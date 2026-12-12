@@ -726,6 +726,7 @@ When            Who     What
 20261115        mvh     Fixed forgotten write of DeniedIPs; Added wildcard warnings; access control page
 20261116        mvh     Added nprint and ncommit
 20261117        mvh     IPs array size, build date
+20261129        mvh     FillAccesControl in new install; make sure allowonlymapped items are always written
 
 Todo for odbc: dgate64 -v "-sSQL Server;DSN=conquest;Description=bla;Server=.\SQLEXPRESS;Database=conquest;Trusted_Connection=Yes"
 Update -e command
@@ -1375,6 +1376,7 @@ var
 dgateExe: string        = 'dgate.exe';
 
 procedure FillAELists;
+procedure FillAccesControl;
 
 {************************************************************************}
 {*                 EXPORTED AND INTERNAL GLOBAL VARIABLES               *}
@@ -2793,6 +2795,7 @@ begin
   if FileExists(amapFile) then
     DICOMMap.Lines.LoadFromFile(amapFile);
   FillAELists;
+  FillAccesControl;
 
   // make sure a dgatesop.lst exists. Default support JPEG
   if not FileExists(curdir + '\dgatesop.lst') then
@@ -3929,45 +3932,22 @@ begin
 
     for i:=low(opnames) to high(opnames) do
     begin
-      StringGrid1.Cells[0, 0] := 'Item';
-      StringGrid1.Cells[2, 0] := 'Allowed';
-      StringGrid1.Cells[0, i+1] := opnames[i] + ' ' + opinfo[i];
       if Copy(s, 0, length('AllowedIPs'+opnames[i])) = LowerCase('AllowedIPs'+opnames[i]) then
       begin
         AllowedIPs[i] := GetData(sorg);
-        StringGrid1.Cells[2, i+1] := AllowedIPs[i];
       end;
     end;
 
     for i:=low(opnames) to high(opnames) do
     begin
-      StringGrid1.Cells[1, 0] := 'Denied (tested first)';
       if Copy(s, 0, length('DeniedIPs'+opnames[i])) = LowerCase('DeniedIPs'+opnames[i]) then
       begin
         DeniedIPs[i] := GetData(sorg);
-        StringGrid1.Cells[1, i+1] := DeniedIPs[i];
       end;
     end;
   end;
-
-  for i:=low(opnames) to high(opnames) do
-  begin
-    if (StringGrid1.Cells[1, i+1]='') then
-    begin
-      if i<12 then
-        StringGrid1.Cells[1,i+1]:='none'
-      else
-        StringGrid1.Cells[1,i+1]:='none';
-    end;
-    if (StringGrid1.Cells[2, i+1]='') then
-    begin
-      if i<12 then
-        StringGrid1.Cells[2,i+1]:='127.0.0.1,::1'
-      else
-        StringGrid1.Cells[2,i+1]:='*';
-    end;
-  end;
-
+  
+  FillAccesControl();
   FillAELists;
 
   if FileCompressMode=0 then
@@ -5016,6 +4996,7 @@ begin
     end;
   end;
 
+  // may not write settings, test was intended for empty line only
   if (ExportConverters>0) or (p>0) then
   begin
     writeln(f, '');
@@ -9075,6 +9056,35 @@ begin
   CreateSendToMenu(Form1.SendImageTo,   4, true);
   CreateSendToMenu(Form1.SendImagesTo,  5, false);
   CreateSendToMenu(Form1.DICOMPrintSelectedImagesTo, 6, false);
+end;
+
+procedure FillAccesControl;
+var i: integer;
+begin
+  for i:=low(opnames) to high(opnames) do
+  begin
+    Form1.StringGrid1.Cells[0, 0] := 'Item';
+    Form1.StringGrid1.Cells[1, 0] := 'Denied (tested first)';
+    Form1.StringGrid1.Cells[2, 0] := 'Allowed';
+    Form1.StringGrid1.Cells[0, i+1] := opnames[i] + ' ' + opinfo[i];
+    Form1.StringGrid1.Cells[2, i+1] := AllowedIPs[i];
+    Form1.StringGrid1.Cells[1, i+1] := DeniedIPs[i];
+
+    if (Form1.StringGrid1.Cells[1, i+1]='') then
+    begin
+      if i<12 then
+        Form1.StringGrid1.Cells[1,i+1]:='none'
+      else
+        Form1.StringGrid1.Cells[1,i+1]:='none';
+    end;
+    if (Form1.StringGrid1.Cells[2, i+1]='') then
+    begin
+      if i<12 then
+        Form1.StringGrid1.Cells[2,i+1]:='127.0.0.1,::1'
+      else
+        Form1.StringGrid1.Cells[2,i+1]:='*';
+    end;
+  end;
 end;
 
 function MyProgress(percentage: integer; status: PAnsiChar): integer; stdcall;

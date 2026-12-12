@@ -7,6 +7,7 @@
 // mvh 20221016; Padd VR identifying odd length if needed for file upload
 // mvh 20230607; Fix that any --d command did dolua:
 // mvh 20230619; Fix in above fix
+// mvh 20261201: Added configutable timeout
 
 #include "dicom.hpp"
 
@@ -57,6 +58,7 @@ BOOL	EPDU_Service	::	AddTransferSyntaxs(PresentationContext &PresContext)
 	}
 
 RTC	VRType(TRUE);					// VR translation table
+int timeout=300;
 	
 int WINAPI DcmEcho(	char* pszLocalAE,
 			char* pszRemoteAE,
@@ -85,6 +87,7 @@ int WINAPI DcmEcho(	char* pszLocalAE,
 	PDU.ClearAbstractSyntaxs();
 	PDU.SetLocalAddress((unsigned char*)pszLocalAE);
 	PDU.SetRemoteAddress((unsigned char*)pszRemoteAE);
+	PDU.SetTimeOut(timeout);
 	
 
 /*FILE *f; char text[64]; int typ;
@@ -257,6 +260,7 @@ static int SendServerCommand(const char *NKIcommand1, const char *NKIcommand2, i
 	PDU.SetApplicationContext(uid);
 	uid.Set("1.2.840.10008.1.1");		// Verification
 	PDU.AddAbstractSyntax(uid);
+	PDU.SetTimeOut(timeout);
 
 	if(!PDU.Connect((unsigned char *)ServerCommandAddress, (BYTE *)Port))
 		return ( 1 );
@@ -470,8 +474,8 @@ int main(int argc, char **argv)
       else if (argv[i][1]=='w'); // ignored
       else if (argv[i][1]=='?') 
       { printf("Conquest server control client: runs lua chunk, has servercommand function\n");
-        printf("  Usage: servertask -hAE -pPort -qIP --dolua:chunk\n");
-        printf("         servertask -hAE -pPort -qIP chunk\n");
+        printf("  Usage: servertask -hAE -pPort -qIP -tNtimeoutSec --dolua:chunk\n");
+        printf("         servertask -hAE -pPort -qIP -tNtimeoutSec chunk\n");
         printf("         servertask chunk (with default parameters)\n");
         printf("  E.g.   servertask \"servercommand([[lua:print('hi')]])\"\n");
         printf("  dgate -- commands executed by server also allowed. e.g. servertask --echo:AE\n");
@@ -479,6 +483,7 @@ int main(int argc, char **argv)
       else if (argv[i][1]=='h') strcpy(MYACRNEMA, argv[i]+2);
       else if (argv[i][1]=='p') strcpy(Port, argv[i]+2);
       else if (argv[i][1]=='q') strcpy(ServerCommandAddress, argv[i]+2);
+      else if (argv[i][1]=='t') timeout = atoi(argv[i]+2);
       else if (argv[i][1]=='-')
       { if (argv[i][2]=='d' && strlen(argv[i])>8 && memcmp(argv[i], "--dolua:", 8)==0) 
 	  do_lua(&L2, argv[i]+8);

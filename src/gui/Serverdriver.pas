@@ -727,6 +727,7 @@ When            Who     What
 20261116        mvh     Added nprint and ncommit
 20261117        mvh     IPs array size, build date
 20261129        mvh     FillAccesControl in new install; make sure allowonlymapped items are always written
+20261213        mvh     1.5.0h version
 
 Todo for odbc: dgate64 -v "-sSQL Server;DSN=conquest;Description=bla;Server=.\SQLEXPRESS;Database=conquest;Trusted_Connection=Yes"
 Update -e command
@@ -762,8 +763,8 @@ uses
 {*                              CONSTANTS                               *}
 {************************************************************************}
 
-const VERSION = '1.5.0g5';
-const BUILDDATE = '20261117';
+const VERSION = '1.5.0h';
+const BUILDDATE = '20261213';
 const testmode = 0;
 
 {************************************************************************}

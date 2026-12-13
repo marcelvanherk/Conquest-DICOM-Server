@@ -1298,6 +1298,7 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261116        mvh     Added checkaccess items ca_nprint and ca_ncommit
 20261119        mvh     ca_nprint and ca_ncommit where not in opname[] list and were not read (Marcin)
 20261122        mvh     Skip dicom test on .dcm files
+20261213        mvh     Limit CGI and WADO parameters to buffers (based on Reported-by: Deus Rex research team <research@deusrex.ai>)
 
 ENDOFUPDATEHISTORY
 */
@@ -8843,7 +8844,7 @@ static ExtendedPDU_Service ScriptForwardPDU[1][MAXExportConverters];	// max 20*2
   }
 
 static void HTML(const char *string, ...);
-static int CGI(char *out, const char *name, const char *def);
+static int CGI(char *out, const char *name, const char *def, int len);
 
   static int luaHTML(lua_State *L)
   { // char buf[1000];
@@ -8868,8 +8869,8 @@ static char uploadedfile[256];
     int n=lua_gettop(L);
     switch(n)
     { case 0: lua_pushlstring(L, post_file, post_len); return 1;
-      case 1: CGI(buf, lua_tostring(L, 1), ""); break;
-      case 2: CGI(buf, lua_tostring(L, 1), lua_tostring(L,2)); break;
+      case 1: CGI(buf, lua_tostring(L, 1), "", sizeof(buf)); break;
+      case 2: CGI(buf, lua_tostring(L, 1), lua_tostring(L,2), sizeof(buf)); break;
     }
     lua_pushstring(L, buf);
     return 1;
@@ -8878,9 +8879,9 @@ static char uploadedfile[256];
   { char buf[1000];
     int n=lua_gettop(L);
     switch(n)
-    { case 1: MyGetPrivateProfileString ( "sscscp", lua_tostring(L,1), "", buf, 256, ConfigFile);
-      case 2: MyGetPrivateProfileString ( lua_tostring(L,1), lua_tostring(L,2),"", buf, 256, ConfigFile);
-      case 3: MyGetPrivateProfileString ( lua_tostring(L,1), lua_tostring(L,2), lua_tostring(L,3), buf, 256, ConfigFile);
+    { case 1: MyGetPrivateProfileString ( "sscscp", lua_tostring(L,1), "", buf, sizeof(buf), ConfigFile);
+      case 2: MyGetPrivateProfileString ( lua_tostring(L,1), lua_tostring(L,2),"", buf, sizeof(buf), ConfigFile);
+      case 3: MyGetPrivateProfileString ( lua_tostring(L,1), lua_tostring(L,2), lua_tostring(L,3), buf, sizeof(buf), ConfigFile);
     }
     lua_pushstring(L, buf);
     return 1;
@@ -21768,7 +21769,7 @@ static void SimplifyDicom(DICOMDataObject *pDDO)
 	while((vr=DO2.Pop())) pDDO->Push(vr);
 }
 
-static int cgi_parse(char *in, char *out, const char *name, const char *def);
+static int cgi_parse(char *in, char *out, const char *name, const char *def, int len);
 
 BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &DCO,
                 char *Response, unsigned int ConnectedIP, char *tempfile, int Thread)
@@ -24173,54 +24174,54 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 			begin = SilentText+10;
 	
 			char studyUID[256];
-			cgi_parse(begin, studyUID,   "studyUID",    "");
+			cgi_parse(begin, studyUID,   "studyUID",    "", sizeof(studyUID));
 			
 			char seriesUID[256];
-			cgi_parse(begin, seriesUID,   "seriesUID",    "");
+			cgi_parse(begin, seriesUID,   "seriesUID",    "", sizeof(seriesUID));
 			
 			char objectUID[256];
-			cgi_parse(begin, objectUID,   "objectUID",    "");
+			cgi_parse(begin, objectUID,   "objectUID",    "", sizeof(objectUID));
 			
-			char contentType[256];
-			cgi_parse(begin, contentType,   "contentType",    "");
+			char contentType[65];
+			cgi_parse(begin, contentType,   "contentType",    "", sizeof(contentType));
 			
 			char rows[256];
-			cgi_parse(begin, rows,   "rows",    "");
+			cgi_parse(begin, rows,   "rows",    "", sizeof(rows));
 			
 			char columns[256];
-			cgi_parse(begin, columns,   "columns",    "");
+			cgi_parse(begin, columns,   "columns",    "", sizeof(columns));
 			
-			char region[256];
-			cgi_parse(begin, region,   "region",    "");
+			char region[65];
+			cgi_parse(begin, region,   "region",    "", sizeof(region));
 			for (unsigned int i=0; i<strlen(region); i++) if (region[i]==',') region[i] = '/';
 			
 			char windowCenter[256];
-			cgi_parse(begin, windowCenter,   "windowCenter",    "");
+			cgi_parse(begin, windowCenter,   "windowCenter",    "", sizeof(windowCenter));
 			
 			char windowWidth[256];
-			cgi_parse(begin, windowWidth,   "windowWidth",    "");
+			cgi_parse(begin, windowWidth,   "windowWidth",    "", sizeof(windowWidth));
 			
 			char frameNumber[256];
-			cgi_parse(begin, frameNumber,   "frameNumber",    "");
+			cgi_parse(begin, frameNumber,   "frameNumber",    "", sizeof(frameNumber));
 			
-			char transferSyntax[256];
-			cgi_parse(begin, transferSyntax,   "transferSyntax",    "");
+			char transferSyntax[65];
+			cgi_parse(begin, transferSyntax,   "transferSyntax",    "", sizeof(transferSyntax));
 			
-			char anonymize[256];
-			cgi_parse(begin, anonymize,   "anonymize",    "");
+			char anonymize[65];
+			cgi_parse(begin, anonymize,   "anonymize",    "", sizeof(anonymize));
 		
 			char imageQuality[256];
-			cgi_parse(begin, imageQuality,   "imageQuality",    "");
+			cgi_parse(begin, imageQuality,   "imageQuality",    "", sizeof(imageQuality));
 			
 	
 			char presentationUID[256];
-			cgi_parse(begin, presentationUID,   "presentationUID",    ""); // ignored for now
+			cgi_parse(begin, presentationUID,   "presentationUID",    "", sizeof(presentationUID)); // ignored for now
 			
-			char bridge[256];
-			cgi_parse(bridge, bridge,   "bridge",    "");
+			char bridge[65];
+			cgi_parse(bridge, bridge,   "bridge",    "", sizeof(bridge));
 			
 			char obj[256];
-			sprintf(obj, "%s\\%s\\%s", studyUID, seriesUID, objectUID);
+			sprintf(obj, "%-0.64s\\%-0.64s\\%-0.64s", studyUID, seriesUID, objectUID);
 			
 			char lwfq[256];
 			sprintf(lwfq, "%d/%d/%d/%d", atoi(windowCenter), atoi(windowWidth), atoi(frameNumber), atoi(imageQuality));
@@ -24228,8 +24229,8 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 			char size[256];
 			sprintf(size, "%d/%d", atoi(rows), atoi(columns));
 			
-			char command[512];
-			sprintf(command, "%s,%s,%s,%s,%s,%s,%s,%s,%s", obj, lwfq, size, region, contentType, transferSyntax, anonymize, "", bridge);
+			char command[1024];
+			sprintf(command, "%-0.256s,%-0.64s,%-0.64s,%-0.64s,%-0.64s,%-0.64s,%-0.64s,%s,%-0.64s", obj, lwfq, size, region, contentType, transferSyntax, anonymize, "", bridge);
 			p = strchr(command, ',');
 			begin = command;
 			}
@@ -25858,11 +25859,12 @@ main ( int	argc, char	*argv[] )
 	char *path = getenv("PATH");
 	if (path)
                 { 
-		char newpath[2048];
+		char *newpath=(char *)malloc(strlen(path)+strlen(BaseDir)+16);
 		strcpy(newpath, BaseDir);
 		strcat(newpath, "clibs\\;");
 	        strcat(newpath, path);
 		SetEnvironmentVariable("PATH", newpath);
+		free(newpath);
 	        }
 #endif
 	
@@ -26645,7 +26647,7 @@ static void HTML(const char *string, ...)
   write(console, n, 1);
 }
 
-static int CGI(char *out, const char *name, const char *def)
+static int CGI(char *out, const char *name, const char *def, int len)
 { char *p = global_query_string; // getenv( "QUERY_STRING" );
   char *q = getenv( "CONTENT_LENGTH" );
   char *r = getenv( "REQUEST_METHOD" );
@@ -26719,7 +26721,8 @@ static int CGI(char *out, const char *name, const char *def)
       }
 
       if (strcmp(name, "_filename_")==0 && uploadedfile[0])
-      { strcpy(out, uploadedfile);
+      { strncpy(out, uploadedfile, len-1);
+        out[len-1]=0;
         return 0;
       }
 
@@ -26732,7 +26735,8 @@ static int CGI(char *out, const char *name, const char *def)
       { p += strlen(tmp);
         q = strchr(p, 0x0d);
         if (q) *q=0;
-        strcpy(out, p);
+        strncpy(out, p, len-1);
+	out[len-1]=0;
         if (q) *q=0x0d; // 20191227
         return 0;
       }
@@ -26778,7 +26782,8 @@ static int CGI(char *out, const char *name, const char *def)
     q=NULL;
 
   if (q==NULL)
-  { if (out!=def) strcpy(out, def);
+  { if (out!=def) strncpy(out, def, len-1);
+    out[len-1]=0;
     return 0;
   }
 
@@ -26787,24 +26792,26 @@ static int CGI(char *out, const char *name, const char *def)
   i = 0; j = 0;
   while (q[i] != 0  && q[i] != '&')
   { if (q[i] == '%')
-    { tmp[j++] = (char)(htoin(q+i+1, 2));
+    { if (j<sizeof(tmp)-1) tmp[j++] = (char)(htoin(q+i+1, 2));
       i = i+3;
     }
     else if (q[i] == '+')
-    { tmp[j++] = ' ';
+    { if (j<sizeof(tmp)-1) tmp[j++] = ' ';
       i++;
     }
     else
-      tmp[j++] = q[i++];
+    { if (j<sizeof(tmp)-1) tmp[j++] = q[i++];
+    }
   }
   tmp[j++] = 0;
 
-  strcpy(out, tmp);
+  strncpy(out, tmp, len-1);
+  out[len-1]=0;
 
   return 0;
 }
 
-static int cgi_parse(char *in, char *out, const char *name, const char *def)
+static int cgi_parse(char *in, char *out, const char *name, const char *def, int len)
 { char *p = in, *q;
   char tmp[512];
   int  i, j;
@@ -26823,7 +26830,8 @@ static int cgi_parse(char *in, char *out, const char *name, const char *def)
     q=NULL;
 
   if (q==NULL)
-  { if (out!=def) strcpy(out, def);
+  { if (out!=def) strncpy(out, def, len-1);
+    out[len-1]=0;
     return 0;
   }
 
@@ -26832,19 +26840,21 @@ static int cgi_parse(char *in, char *out, const char *name, const char *def)
   i = 0; j = 0;
   while (q[i] != 0  && q[i] != '&')
   { if (q[i] == '%')
-    { tmp[j++] = (char)(htoin(q+i+1, 2));
+    { if (j<sizeof(tmp)-1) tmp[j++] = (char)(htoin(q+i+1, 2));
       i = i+3;
     }
     else if (q[i] == '+')
-    { tmp[j++] = ' ';
+    { if (j<sizeof(tmp)-1) tmp[j++] = ' ';
       i++;
     }
     else
-      tmp[j++] = q[i++];
+    { if (j<sizeof(tmp)-1) tmp[j++] = q[i++];
+    }
   }
   tmp[j++] = 0;
 
-  strcpy(out, tmp);
+  strncpy(out, tmp, len-1);
+  out[len-1]=0;
 
   return 0;
 }
@@ -26887,9 +26897,9 @@ static void replace(char *string, const char *key, const char *value)
 static BOOL DgateWADO(int arg, char **argv);
 
 static void DgateCgi(char *ext, char *argv0, int argc, char **argv)
-{ char mode[512], command[8192], size[32], dsize[32], iconsize[32], slice[512], slice2[512], query[512], buf[512], 
+{ char mode[512], command[8192], size[32], dsize[32], iconsize[32], slice[512*3], slice2[512], query[2048], buf[512], 
        patientidmatch[512], patientnamematch[512], studydatematch[512], startdatematch[512], 
-       db[256], series[512], study[512], compress[64], WebScriptAddress[256], WebMAG0Address[256], 
+       db[256], series[512*3], study[512*3], compress[64], WebScriptAddress[256], WebMAG0Address[256], 
        WebServerFor[64], WebCodeBase[512], lw[64], source[64], dest[64], series2[512], study2[512],
        DefaultPage[256], AnyPage[256], key[512], AnyPageExceptions[512];
   char ex[128], extra[256], graphic[32], viewer[128], studyviewer[128], script[1024];
@@ -26927,27 +26937,27 @@ static void DgateCgi(char *ext, char *argv0, int argc, char **argv)
   LoadKFactorFile((char*)KFACTORFILE);
   
   MyGetPrivateProfileString ( RootConfig, "MicroPACS", RootConfig, RootSC, 64, ConfigFile);
-  MyGetPrivateProfileString ( RootSC, "Dictionary", "", Temp, 64, ConfigFile);
+  MyGetPrivateProfileString ( RootSC, "Dictionary", "", Temp, sizeof(Temp), ConfigFile);
   if (Temp[0]) 
   { VRType.AttachRTC(Temp);
     globalPDU.AttachRTC(&VRType);
     InitACRNemaAddressArray();
   }
 
-  MyGetPrivateProfileString ( RootSC, "WEBReadOnly", "1", Temp, 64, ConfigFile);
+  MyGetPrivateProfileString ( RootSC, "WEBReadOnly", "1", Temp, sizeof(Temp), ConfigFile);
   ReadOnly = atoi(Temp);
-  MyGetPrivateProfileString ( RootSC, "WEBPush", "1", Temp, 64, ConfigFile);
+  MyGetPrivateProfileString ( RootSC, "WEBPush", "1", Temp, sizeof(Temp), ConfigFile);
   WebPush = atoi(Temp);
 
-  sprintf(WebScriptAddress, "http://%s/cgi-bin/dgate%s", getenv("SERVER_NAME"), ex);
-  MyGetPrivateProfileString ( RootSC, "WEBScriptAddress", WebScriptAddress, WebScriptAddress, 256, ConfigFile);
+  sprintf(WebScriptAddress, "http://%-0.200s/cgi-bin/dgate%s", getenv("SERVER_NAME"), ex);
+  MyGetPrivateProfileString ( RootSC, "WEBScriptAddress", WebScriptAddress, WebScriptAddress, sizeof(WebScriptAddress), ConfigFile);
 
-  sprintf(WebMAG0Address, "http://%s/mag0", getenv("SERVER_NAME"));//, ex); bcb, only 1 %s
-  MyGetPrivateProfileString ( RootSC, "WEBMAG0Address", WebMAG0Address, WebMAG0Address, 256, ConfigFile);
+  sprintf(WebMAG0Address, "http://%-0.200s/mag0", getenv("SERVER_NAME"));//, ex); bcb, only 1 %s
+  MyGetPrivateProfileString ( RootSC, "WEBMAG0Address", WebMAG0Address, WebMAG0Address, sizeof(WebMAG0Address), ConfigFile);
 
   sprintf(WebServerFor, "127.0.0.1");
-  MyGetPrivateProfileString ( RootSC,        "WebServerFor", WebServerFor, WebServerFor, 256, ConfigFile);
-  MyGetPrivateProfileString ( "webdefaults", "address",      WebServerFor, WebServerFor, 256, ConfigFile);
+  MyGetPrivateProfileString ( RootSC,        "WebServerFor", WebServerFor, WebServerFor, sizeof(WebServerFor), ConfigFile);
+  MyGetPrivateProfileString ( "webdefaults", "address",      WebServerFor, WebServerFor, sizeof(WebServerFor), ConfigFile);
   strcpy(ServerCommandAddress, WebServerFor);
 
   strcpy(WebCodeBase, WebScriptAddress);		// note: WebCodeBase should include trailing slash or backslash
@@ -26955,33 +26965,34 @@ static void DgateCgi(char *ext, char *argv0, int argc, char **argv)
   if (p1) p1[0]=0;
   p1 = strrchr(WebCodeBase, '/'); 
   if (p1) p1[1]=0;
-  MyGetPrivateProfileString ( RootSC, "WebCodeBase", WebCodeBase, WebCodeBase, 256, ConfigFile);
+  MyGetPrivateProfileString ( RootSC, "WebCodeBase", WebCodeBase, WebCodeBase, sizeof(WebCodeBase), ConfigFile);
 
   // If no mode is specified, go to this page
   // MyGetPrivateProfileString ( RootSC, "DefaultPage", "", DefaultPage, 256, ConfigFile);
   *DefaultPage=0;
-  MyGetPrivateProfileString ( "DefaultPage", "source", "", buf, 512, ConfigFile);
-  MyGetPrivateProfileString ( "DefaultPage", "line0", buf, buf, 512, ConfigFile);
+  MyGetPrivateProfileString ( "DefaultPage", "source", "", buf, sizeof(buf), ConfigFile);
+  MyGetPrivateProfileString ( "DefaultPage", "line0", buf, buf, sizeof(buf), ConfigFile);
   if (buf[0]) strcpy(DefaultPage, "DefaultPage");
 
   // If this page is specified, all requests land here (effectively disabling the built-in web pages)
-  // MyGetPrivateProfileString ( RootSC, "AnyPage", "", AnyPage, 256, ConfigFile);
+  // MyGetPrivateProfileString ( RootSC, "AnyPage", "", AnyPage, sizeof(AnyPage), ConfigFile);
   *AnyPage=0;
-  MyGetPrivateProfileString ( "AnyPage", "source", "", buf, 512, ConfigFile);
-  MyGetPrivateProfileString ( "AnyPage", "line0", buf, buf, 512, ConfigFile);
-  if (buf[0]) strcpy(AnyPage, buf);
+  MyGetPrivateProfileString ( "AnyPage", "source", "", buf, sizeof(buf), ConfigFile);
+  MyGetPrivateProfileString ( "AnyPage", "line0", buf, buf, sizeof(buf), ConfigFile);
+  if (buf[0]) strncpy(AnyPage, buf, sizeof(AnyPage-1));
+  AnyPage[sizeof(AnyPage)-1]=0;
 
   strcpy(AnyPageExceptions, ",");
-  MyGetPrivateProfileString ( "AnyPage", "exceptions", "", AnyPageExceptions+1, 511, ConfigFile);
+  MyGetPrivateProfileString ( "AnyPage", "exceptions", "", AnyPageExceptions+1, sizeof(AnyPageExceptions)-3, ConfigFile);
   strcat(AnyPageExceptions, ",");
 
-  MyGetPrivateProfileString ( "webdefaults", "port", (char *)Port, (char*)Port,       256, ConfigFile);
+  MyGetPrivateProfileString ( "webdefaults", "port", (char *)Port, (char*)Port, sizeof(Port), ConfigFile);
 
-  //CGI((char *)Port,         "port",    (char *)Port);	// allow serving any server
-  //CGI(ServerCommandAddress, "address", ServerCommandAddress);
+  //CGI((char *)Port,         "port",    (char *)Port, sizeof(Port));	// allow serving any server
+  //CGI(ServerCommandAddress, "address", ServerCommandAddress, sizeof(ServerCommandAddress));
 
-  CGI(mode,    "mode",     "");		// web page
-  char mode2[256];
+  CGI(mode,    "mode",     "", sizeof(mode));		// web page
+  char mode2[515]; // sizeof(mode)+3;
   strcpy(mode2, ",");
   strcat(mode2, mode);
   strcat(mode2, ",");
@@ -26991,28 +27002,28 @@ static void DgateCgi(char *ext, char *argv0, int argc, char **argv)
     strcpy(DefaultPage, "AnyPage");
   }
 
-  CGI(slice2,  "slice",    "");		// patid:sop for slice
-  CGI(lw,      "lw",       "0/0");	// level/window
+  CGI(slice2,  "slice",    "", sizeof(slice2));		// patid:sop for slice
+  CGI(lw,      "lw",       "0/0", sizeof(lw));	// level/window
   
   j = 0;
   for(i=0; i<strlen(slice2); i++) if (slice2[i]==' ') { slice[j++]='%'; slice[j++]='2'; slice[j++]='0'; } else slice[j++]=slice2[i];
   slice[j++]=0;
 
   MyGetPrivateProfileString ( "webdefaults", "size",     "512", size,     32, ConfigFile);
-  CGI(size,    "size",     size);	// size of viewer in pixels or %
+  CGI(size,    "size",     size, sizeof(size));	// size of viewer in pixels or %
 
   MyGetPrivateProfileString ( "webdefaults", "graphic",  "bmp", graphic,   32, ConfigFile);
-  CGI(graphic, "graphic",  graphic);	// style of transmitting thumbnails and slices (gif, bmp, or jpg)
+  CGI(graphic, "graphic",  graphic, sizeof(graphic));	// style of transmitting thumbnails and slices (gif, bmp, or jpg)
 
   MyGetPrivateProfileString ( "webdefaults", "iconsize", "48",  iconsize,  32, ConfigFile);
-  CGI(iconsize,"iconsize", iconsize);	// size of icons in image table
+  CGI(iconsize,"iconsize", iconsize, sizeof(iconsize));	// size of icons in image table
 
-  CGI(study2,  "study",    "");		// patid:studyuid for move/delete
+  CGI(study2,  "study",    "", sizeof(study2));		// patid:studyuid for move/delete
   j = 0;
   for(i=0; i<strlen(study2); i++) if (study2[i]==' ') { study[j++]='%'; study[j++]='2'; study[j++]='0'; } else study[j++]=study2[i];
   study[j++]=0;
 
-  CGI(series2, "series",   "");		// patid:seriesuid for seriesviewer/move/delete
+  CGI(series2, "series",   "", sizeof(series2));		// patid:seriesuid for seriesviewer/move/delete
   j = 0;
   for(i=0; i<strlen(series2); i++) if (series2[i]==' ') { series[j++]='%'; series[j++]='2'; series[j++]='0'; } else series[j++]=series2[i];
   series[j++]=0;
@@ -27020,27 +27031,28 @@ static void DgateCgi(char *ext, char *argv0, int argc, char **argv)
   BOOL EnableOLDCGI=FALSE;
 
   if (EnableOLDCGI)
-  { CGI(query,   "query",    "");		// query for most db selectors
-    CGI(db,      "db",       "");		// database to edit or list
-    CGI(source,  "source",   "(local)");  // source for move
-    CGI(dest,    "dest",     "");		// destination for move
-    CGI(key,     "key",      "");		// key for mark
-    CGI(script,  "script",   "");		// script for attachfile
+  { CGI(query,   "query",    "", sizeof(query));		// query for most db selectors
+    CGI(db,      "db",       "", sizeof(db));		// database to edit or list
+    CGI(source,  "source",   "(local)", sizeof(source));  // source for move
+    CGI(dest,    "dest",     "", sizeof(dest));		// destination for move
+    CGI(key,     "key",      "", sizeof(key));		// key for mark
+    CGI(script,  "script",   "", sizeof(script));		// script for attachfile
 
-    MyGetPrivateProfileString ( "webdefaults", "dsize",    "0",   dsize,    256, ConfigFile);
-    MyGetPrivateProfileString ( "webdefaults", "compress", "n4",  compress, 256, ConfigFile);
-    MyGetPrivateProfileString ( "webdefaults", "viewer",   "seriesviewer", viewer, 128, ConfigFile);
-    MyGetPrivateProfileString ( "webdefaults", "studyviewer",   "", studyviewer, 128, ConfigFile);
+    MyGetPrivateProfileString ( "webdefaults", "dsize",    "0",   dsize,    sizeof(dsize), ConfigFile);
+    MyGetPrivateProfileString ( "webdefaults", "compress", "n4",  compress, sizeof(compress), ConfigFile);
+    MyGetPrivateProfileString ( "webdefaults", "viewer",   "seriesviewer", viewer, sizeof(viewer), ConfigFile);
+    MyGetPrivateProfileString ( "webdefaults", "studyviewer",   "", studyviewer, sizeof(studyviewer), ConfigFile);
 
-    CGI(dsize,   "dsize",    dsize);	// max size of transmitted dicom images in pixels, 0=original
-    CGI(compress,"compress", compress);	// compression of transmitted dicom images to (our) web viewer
-    CGI(viewer,  "viewer",   viewer);	// mode of used viewer
+    CGI(dsize,   "dsize",    dsize, sizeof(dsize));	// max size of transmitted dicom images in pixels, 0=original
+    CGI(compress,"compress", compress, sizeof(compress));	// compression of transmitted dicom images to (our) web viewer
+    CGI(viewer,  "viewer",   viewer, sizeof(viewer));	// mode of used viewer
 
-    CGI(patientidmatch,   "patientidmatch",   "");	// search strings
-    CGI(patientnamematch, "patientnamematch", "");
-    CGI(studydatematch,   "studydatematch",   "");
-    CGI(startdatematch,   "startdatematch",   "");
+    CGI(patientidmatch,   "patientidmatch",   "", sizeof(patientidmatch));	// search strings
+    CGI(patientnamematch, "patientnamematch", "", sizeof(patientnamematch));
+    CGI(studydatematch,   "studydatematch",   "", sizeof(studydatematch));
+    CGI(startdatematch,   "startdatematch",   "", sizeof(startdatematch));
   
+    // query must be bigger than size of patientidmatch+patientnamematch+studydatematch+startdatematch+32
     if (patientidmatch[0]!=0)
     { if (query[0]) strcat(query, " and ");
       strcat(query, "PatientID like '%");
@@ -28089,7 +28101,7 @@ static void DgateCgi(char *ext, char *argv0, int argc, char **argv)
     { if(!DBE[i].Element) break;			// end of fields
       if (DBE[i].DICOMType!=DT_STARTSEQUENCE && DBE[i].DICOMType!=DT_ENDSEQUENCE)
       {	strcat(command, "'"); 
-        CGI(buf, DBE[i].SQLColumn, ""); 
+        CGI(buf, DBE[i].SQLColumn, "", sizeof(buf)); 
         strcat(command, buf); 
         strcat(command, "', "); 
       }
@@ -28480,21 +28492,21 @@ windowname = AiViewer V1.00
 */
 
   /* check mode of web page against dicom.ini sections */
-  MyGetPrivateProfileString ( mode, "source", "", buf, 1000, ConfigFile);
-  MyGetPrivateProfileString ( mode, "line0", buf, buf, 1000, ConfigFile);
+  MyGetPrivateProfileString ( mode, "source", "", buf, sizeof(buf), ConfigFile);
+  MyGetPrivateProfileString ( mode, "line0", buf, buf, sizeof(buf), ConfigFile);
 
   if (buf[0]==0)
   { strcpy(mode, DefaultPage);
-    MyGetPrivateProfileString ( mode, "source", "", buf, 1000, ConfigFile);
-    MyGetPrivateProfileString ( mode, "line0", buf, buf, 1000, ConfigFile);
+    MyGetPrivateProfileString ( mode, "source", "", buf, sizeof(buf), ConfigFile);
+    MyGetPrivateProfileString ( mode, "line0", buf, buf, sizeof(buf), ConfigFile);
   }
 
   /* if source contains a * substitute the mode */
   char *p = strchr(buf, '*');
   if (p)
-  { char tmp[256];
+  { char tmp[1024]; // must be bigger than 2*sizeof(buf)
     *p=0;
-    CGI(tmp, "mode", "");
+    CGI(tmp, "mode", "", sizeof(buf));
     strcat(tmp, p+1);
     strcat(buf, tmp);
   }
@@ -28566,15 +28578,15 @@ windowname = AiViewer V1.00
     }
 
     /* contents may come from file (lua extension runs lua script) or from dicom.ini */
-    MyGetPrivateProfileString ( mode, "source", buf, temp, 1000, ConfigFile);
+    MyGetPrivateProfileString ( mode, "source", buf, temp, sizeof(temp), ConfigFile);
     strcpy(temp, buf);
     if (strcmp(temp+strlen(temp)-4, ".lua")==0)
-    { MyGetPrivateProfileString ( mode, "header", "", buf, 1000, ConfigFile);
+    { MyGetPrivateProfileString ( mode, "header", "", buf, sizeof(buf), ConfigFile);
       while ((p = strstr(buf, "\\"))) p[0]='\n';
       if (buf[0]) HTML(buf);
     
       struct scriptdata sd1 = {&globalPDU, NULL, NULL, -1, NULL, NULL, NULL, NULL, NULL, 0, 0};
-      char script[512]; int i, n;
+      char script[2048]; int i, n; // script must be bigger than sizeof(temp)*2+10
       strcpy(script, "dofile('");
       for (i=0, n=8; i<strlen(temp); i++)
       { if (temp[i]=='\\')
@@ -28799,8 +28811,8 @@ windowname = AiViewer V1.00
               strcat(var2, var);
               strcat(var2, "%");
   
-              MyGetPrivateProfileString ( mode, var, var2, val, 512, ConfigFile);
-              CGI(val, var, val);
+              MyGetPrivateProfileString ( mode, var, var2, val, sizeof(val), ConfigFile);
+              CGI(val, var, val, sizeof(val));
               replace(string, var2, val);
             }
           }
@@ -28840,7 +28852,7 @@ control 	<- 	webserver <- dicomserver	dicom data
 
 static BOOL DgateWADO(int argc, char **argv)
 { char requestType[256];
-  CGI(requestType,   "requestType",    "");		// is this a WADO request?
+  CGI(requestType,   "requestType",    "", sizeof(requestType));		// is this a WADO request?
   if (strcmp(requestType, "WADO")!=0) return FALSE;
 
   console = fileno(stdout);
@@ -28871,7 +28883,7 @@ static BOOL DgateWADO(int argc, char **argv)
 	}
 
   char command[1024];
-  sprintf(command, "wadoparse:%s", global_query_string);
+  sprintf(command, "wadoparse:%-0.900s", global_query_string);
   SendServerCommand("", command, console, NULL, FALSE);
   exit(0);
 };

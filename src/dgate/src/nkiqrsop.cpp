@@ -292,6 +292,7 @@
 20260913	mvh	At least one CGET must be listed in dgatesop.lst before answering (grideman, nov 2021)
 20261030	mvh	Luca found that GetVR(0x7fe0, 0x0010) can be NULL before DePlane or DeYBRFULL; now tested
 20261104	mvh     Avoid out of bound copy into s[64] (Marek Figielski, vanilla pl)
+20261212	mvh     Avoid overflow in nki decompressor RLE (Reported-by: Deus Rex research team <research@deusrex.ai>)
 */
 
 //#define bool BOOL
@@ -1668,6 +1669,7 @@ int nki_private_decompress(short int *dest, signed char *src, int size)
         }
         else if ((val&0xff)==0x80)	// run length encoding
         { mode = ((unsigned char *)src)[1];
+          if (mode<1) return 0;	// run of 0 wraps the do/while count
           npixels -= mode-1;
           if (npixels<=0) return 0;	// safety: overflow output data
           do 
@@ -1736,6 +1738,7 @@ int nki_private_decompress(short int *dest, signed char *src, int size)
         }
         else if ((val&0xff)==0x80)	// run length encoding
         { mode = ((unsigned char *)src)[1];
+          if (mode<1) break;	// run of 0 wraps the do/while count
           npixels -= mode-1;
           if (npixels<=0) break;	// safety: overflow output data
           do 
@@ -1814,6 +1817,7 @@ int nki_private_decompress(short int *dest, signed char *src, int size)
         }
         else if ((val&0xff)==0x80)	// run length encoding
         { mode = ((unsigned char *)src)[1];
+          if (mode<1) return 0;	// run of 0 wraps the do/while count
           npixels -= mode-1;
           if (npixels<=0) return 0;	// safety: overflow output data
           do 
@@ -1825,6 +1829,7 @@ int nki_private_decompress(short int *dest, signed char *src, int size)
         }
         else if ((val&0xff)==0xC0)	// 4 bit run
         { mode = ((unsigned char *)src)[1];
+          if (mode<2) return 0;	// run of 0 or 1 values wraps the do/while count
           npixels -= mode-1;
           mode/=2;
           src+=2;
@@ -1897,6 +1902,7 @@ int nki_private_decompress(short int *dest, signed char *src, int size)
         }
         else if ((val&0xff)==0x80)	// run length encoding
         { mode = ((unsigned char *)src)[1];
+          if (mode<1) return 0;	// run of 0 wraps the do/while count
           npixels -= mode-1;
           if (npixels<=0) return 0;	// safety: overflow output data
           do 
@@ -1910,6 +1916,7 @@ int nki_private_decompress(short int *dest, signed char *src, int size)
         }
         else if ((val&0xff)==0xC0)	// 4 bit run
         { mode = ((unsigned char *)src)[1];
+          if (mode<2) return 0;	// run of 0 or 1 values wraps the do/while count
           npixels -= mode-1;
           mode/=2;
           src+=2;

@@ -1299,7 +1299,8 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261119        mvh     ca_nprint and ca_ncommit where not in opname[] list and were not read (Marcin)
 20261122        mvh     Skip dicom test on .dcm files
 20261213        mvh     Limit CGI and WADO parameters to buffers (based on Reported-by: Deus Rex research team <research@deusrex.ai>)
-20261213	mvh	---- RELEASE 1.5.0h
+20261214        mvh     small fix the above
+20261214	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
 */
@@ -26801,7 +26802,8 @@ static int CGI(char *out, const char *name, const char *def, int len)
       i++;
     }
     else
-    { if (j<sizeof(tmp)-1) tmp[j++] = q[i++];
+    { if (j<sizeof(tmp)-1) tmp[j++] = q[i];
+      i++;
     }
   }
   tmp[j++] = 0;
@@ -26849,7 +26851,8 @@ static int cgi_parse(char *in, char *out, const char *name, const char *def, int
       i++;
     }
     else
-    { if (j<sizeof(tmp)-1) tmp[j++] = q[i++];
+    { if (j<sizeof(tmp)-1) tmp[j++] = q[i]; 
+      i++;
     }
   }
   tmp[j++] = 0;

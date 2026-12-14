@@ -1299,7 +1299,7 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261119        mvh     ca_nprint and ca_ncommit where not in opname[] list and were not read (Marcin)
 20261122        mvh     Skip dicom test on .dcm files
 20261213        mvh     Limit CGI and WADO parameters to buffers (based on Reported-by: Deus Rex research team <research@deusrex.ai>)
-20261214        mvh     small fix the above
+20261214        mvh     small fix the above; fix logging of offset date
 20261214	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
@@ -3740,7 +3740,7 @@ OffsetDatesInDICOMObject(DICOMObject *DO, const char *Exceptions, int Offset, Da
 
 				sprintf(name, "%04x,%04x|", vr->Group, vr->Element);
 
-				if (!strstr(Exceptions, name) && vr->Length<=64)
+				if (!strstr(Exceptions, name) && vr->Length<=64 && !(vr->Group==0x0010 && vr->Element==0x0030))
 					{
 					SystemDebug.printf("[OffsetDatesInDICOMObject] changing %04x,%04x (%s)\n", vr->Group, vr->Element, desc);
 					memset(&tmbuf, 0, sizeof(tmbuf));
@@ -10895,14 +10895,14 @@ int CallImportConverterN(DICOMCommandObject *DCO, DICOMDataObject *DDO, int N, c
 
     else if (memicmp(line, "offset dates ", 13)==0)
     { char tmp[1024];
-      int N = atoi(line+13);
+      int Noffset = atoi(line+13);
       char *p = strstr(line, "except ");
       tmp[0]=0;
       if (p) 
       { strcpy(tmp, p+7);
         strcat(tmp, "|");
       }
-      OffsetDatesInDICOMObject(DDO, tmp, N, NULL);
+      OffsetDatesInDICOMObject(DDO, tmp, Noffset, NULL);
       if (N >= -1) OperatorConsole.printf("%sconverter%d.%d executes: %s\n", ininame, N, part, line);
     }
 
@@ -26795,7 +26795,9 @@ static int CGI(char *out, const char *name, const char *def, int len)
   while (q[i] != 0  && q[i] != '&')
   { if (q[i] == '%')
     { if (j<sizeof(tmp)-1) tmp[j++] = (char)(htoin(q+i+1, 2));
-      i = i+3;
+      i++;
+      if (q[i]) i++;
+      if (q[i]) i++;
     }
     else if (q[i] == '+')
     { if (j<sizeof(tmp)-1) tmp[j++] = ' ';
@@ -26844,7 +26846,9 @@ static int cgi_parse(char *in, char *out, const char *name, const char *def, int
   while (q[i] != 0  && q[i] != '&')
   { if (q[i] == '%')
     { if (j<sizeof(tmp)-1) tmp[j++] = (char)(htoin(q+i+1, 2));
-      i = i+3;
+      i++;
+      if (q[i]) i++;
+      if (q[i]) i++;
     }
     else if (q[i] == '+')
     { if (j<sizeof(tmp)-1) tmp[j++] = ' ';

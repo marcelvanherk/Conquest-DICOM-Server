@@ -19,6 +19,8 @@ mvh 20221108: Added SCPSCURoleSelect array in UserInfo
 mvh 20230607: Fix ReadDynamic of SCPSCURoleSelect
 dom 20250214: Fixed copy-paste errors that didn't replace CalledApTitle with `CallingApTitle`
 mvh 20260817: Fixed potential buffer overrun reading UIDs (dutchypoo (https://github.com/dutchypoo))
+mvh 20261214: Fixed two potential buffer overruns in ImplementationVersion and SCPSCURoleSelect (HoYeon Kuk (GitHub: kukhoyeon))
+mvh 20261214: Limit size of .Kill for unknown messages (HoYeon Kuk (GitHub: kukhoyeon))
 */
 
 /****************************************************************************
@@ -451,6 +453,7 @@ BOOL	ImplementationVersion	::	ReadDynamic(Buffer	&Link)
 	{
 	Link >> Reserved1;	//Link.Read((BYTE *) &Reserved1, sizeof(BYTE));
 	Link >> Length;		//Link.Read((BYTE *) &Length, sizeof(UINT16));
+	if (Length>64) return FALSE;
 	Link.Read((BYTE *) Version.GetBuffer(Length), Length);
 	Version.GetBuffer(Length)[Length] = '\0';
 	Version.SetLength(Length);
@@ -705,6 +708,7 @@ BOOL	SCPSCURoleSelect	::	ReadDynamic(Buffer	&Link)
 	Link.Read((BYTE *) &Reserved1, sizeof(BYTE));
 	Link >> Length;	//Link.Read((BYTE *) &Length, sizeof(UINT16));
 	Link >> TL;
+	if (TL>64) return FALSE;
 	Link.Read((BYTE*) uid.GetBuffer(1), TL);
 	uid.GetBuffer(Length)[Length] = '\0';
 	uid.SetLength(TL);
@@ -821,6 +825,7 @@ BOOL	UserInformation	::	ReadDynamic(Buffer	&Link)
 				break;
 			default:
 				//fprintf(stderr, "Unknown Packet: %x, Count = %d\n", TempByte, Count);
+				if (Count>4095) return FALSE;
 				Link.Kill(Count-1);	// unknown user information packet
 				UserInfoBaggage += Count; // Fix mvh 20150730
 				Count = 0;
@@ -1036,6 +1041,7 @@ BOOL	AAssociateRQ	::	ReadDynamic(Buffer	&Link)
 				break;
 			default:
 				//fprintf(stderr, "unknown item: %x ending\n", TempByte);
+				if (Count>4095) return FALSE;
 				Link.Kill(Count-1);
 				Count = 0;
 			}

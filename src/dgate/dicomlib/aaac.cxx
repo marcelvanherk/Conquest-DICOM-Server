@@ -14,6 +14,7 @@ mvh 20150908: Set count to 0 after skipping unknown element
 mvh 20181113: replace min() by MIN() for Ubuntu 18 compile
 mvh 20201224: Added error handling
 dom 20250214: Fixed copy-paste errors that didn't replace CalledApTitle with `CallingApTitle`
+mvh 20261214: Limit size of .Kill for unknown messages (HoYeon Kuk (GitHub: kukhoyeon))
 */
 
 /****************************************************************************
@@ -310,6 +311,7 @@ BOOL	AAssociateAC	::	ReadDynamic(Buffer	&Link)
 				Count = Count - AppContext.Size();
 				break;
 			default:
+				if (Count>4095) return FALSE;
 				Link.Kill(Count-1);
 				Count = 0;
 			}

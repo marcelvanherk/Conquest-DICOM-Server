@@ -1300,7 +1300,10 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261122        mvh     Skip dicom test on .dcm files
 20261213        mvh     Limit CGI and WADO parameters to buffers (based on Reported-by: Deus Rex research team <research@deusrex.ai>)
 20261214        mvh     small fix the above; fix logging of offset date
-20261214	mvh	---- RELEASE 1.5.0h
+20261215	mmd	Received text is never used as a printf format and messages are bounded
+			object dump (DumpVR, PrintUDATA): buffers fit the longest item, AT lists are cut to 31
+			values and depth mark to 255; file name in the export: header limited
+20261215	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
 */
@@ -2109,15 +2112,13 @@ void MyDcmError(int error, const char *message, int count)
 		{ 
 		if (DebugLevel==0) return;
 	  	sprintf(buffer, message, count);
-		strcat(buffer, "\n");
-		SystemDebug.printf(buffer);
+		SystemDebug.printf("%s\n", buffer);
 		}
 	else
 		{
 	 	strcpy(buffer, "***");
 		sprintf(buffer+3, message, count);
-		strcat(buffer, "\n");
-		OperatorConsole.printf(buffer);
+		OperatorConsole.printf("%s\n", buffer);
 		}
 
         if (error==DCM_ERROR_MEMORY)
@@ -2224,7 +2225,7 @@ IARQ (AAssociateRQ	&ARQ, BOOL showall)
 	memcpy(s, ARQ.CalledApTitle, 16);
 	OperatorConsole.printf("\tCalled Application Title : \"%s\"\n", s);
 
-	memset(s, 0, 64);
+	memset(s, 0, sizeof(s));
 	memcpy(s, ARQ.AppContext.ApplicationContextName.GetBuffer(1),
 		ARQ.AppContext.ApplicationContextName.GetSize() );
 	OperatorConsole.printf("\tApplication Context : \"%s\", PDU length: %d\n", s, ARQ.UserInfo.GetMax());
@@ -2345,7 +2346,7 @@ BOOL	PrintUDATA(UINT	Size, void *data, UINT16 TypeCode, char *dest)
 	UINT32	tint32;
 	BYTE	*b;
 	LE_UINT16	*w;
-	char	Str[512];
+	char	Str[520];
 	LE_UINT32	*l32 = (LE_UINT32*)data;
 	LE_UINT16	*l16 = (LE_UINT16*)data;
 	LE_INT32	*s32 = (LE_INT32*)data;
@@ -2440,6 +2441,7 @@ BOOL	PrintUDATA(UINT	Size, void *data, UINT16 TypeCode, char *dest)
 				Index = 0;
 				while ( Index < Size )
 					{
+					if ( Index > 32 ) break;
 					UINT16	Grp, Elm;
 					Grp = (*l16);++l16;
 					Elm = (*l16);++l16;
@@ -2543,15 +2545,15 @@ BOOL	DumpVR(VR *vr, FILE *f, int iDepth)
 	UINT16	TypeCode;
 	char	b[256];
 	char	s[256];
-	char	d[514]; // "\n\n\n...."
+	char	d[2100]; // max 6 FD values of 318 chars
 
 	if (DebugLevel<1 && f==NULL)
 		return ( TRUE );
 
 	if (vr->Element==0) return TRUE;
 
-	for (Index=0; Index<iDepth; Index++) b[Index]='>';
-        b[iDepth]=0;
+	for (Index=0; Index<iDepth && Index<sizeof(b)-1; Index++) b[Index]='>';
+        b[Index]=0;
 
 	s[0] = '\0';
 	TypeCode = VRType.RunTimeClass(vr->Group, vr->Element, s);
@@ -25260,7 +25262,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 					  sprintf(txt, "Content-type: application/dicom\nContent-Disposition: attachment; filename=\"file.dcm\"\nContent-length: %d\nAccess-Control-Allow-Origin: *\n\n", len); 
 
 					if (memcmp(SilentText, "export:", 7)==0)
-					  sprintf(txt, "Content-type: application/zip\nContent-Disposition: attachment; filename=\"%s.zip\"\nContent-length: %d\nAccess-Control-Allow-Origin: *\n\n", SilentText+7, len);
+					  sprintf(txt, "Content-type: application/zip\nContent-Disposition: attachment; filename=\"%.100s.zip\"\nContent-length: %d\nAccess-Control-Allow-Origin: *\n\n", SilentText+7, len);
 					extra = strlen(txt);
 					if (extra & 1) 
 					{ strcpy(txt+extra-2, " \n\n"); // make extra length even by adding space

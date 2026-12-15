@@ -38,6 +38,7 @@
 20200203    mvh	   lsp removed DataPointer stuff to support lsp array change
 20260905    mvh    VR.GetString(buf, max), fills buf returns FALSE if truncated at max-1
 20261012    mvh    Fixed one character buffer overun in GetString (SM1312, Mahesh)
+20261215    mmd    Added DicomErrorText: logs received text as it is (DicomError takes a format)
 */
 
 
@@ -99,6 +100,20 @@ BOOL DicomError(int error, const char *message, int info)
 		printf(message, info);
 		return FALSE;
 		}
+	}
+
+BOOL DicomErrorText(int error, const char *text)
+	{ 
+	char	s[600];
+	UINT	i = 0;
+
+	while (*text && i < sizeof(s)-2)
+		{
+		if (*text=='%') s[i++] = '%';
+		s[i++] = *text++;
+		}
+	s[i] = 0;
+	return DicomError(error, s, 0);
 	}
 
 /********************************

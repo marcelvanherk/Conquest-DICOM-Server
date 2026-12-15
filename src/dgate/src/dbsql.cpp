@@ -252,6 +252,7 @@ Spectra0015: Thu, 6 Mar 2014 15:34:35 -0300: Fix mismatched new/delete in dbsql.
 20260907	mvh	MakeSafeStringValues no longer uses SetString and checks length, move SetString out of here
 20261012	mvh	The above change lost handling of binary tag values, reintroduced  (SM1312, Mahesh)
 20261104	mvh	Limit potential LastPatid out of bound copy (Marek Figielski, vanilla pl)
+20261215	mmd	Log SQL of SetPatientIDStudy as text, not as format
 */
 
 #define NCACHE 256
@@ -2004,12 +2005,12 @@ cont:
 				*strchr(Updates, ',')=0;
 				sprintf(sql, "Update DICOMSeries set SeriesPat = '%s' where %s",
 			        	      Patid, Updates);
-				OperatorConsole.printf(sql);
+				OperatorConsole.printf("%s", sql);
 				DB.Exec(sql);
 
 				sprintf(sql, "Update DICOMImages set ImagePat = '%s' where SeriesInst in (select SeriesInst from DICOMSeries where %s)",
 			        	      Patid, Updates);
-				OperatorConsole.printf(sql);
+				OperatorConsole.printf("%s", sql);
 				DB.Exec(sql);
 				}
 

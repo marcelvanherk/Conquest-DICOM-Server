@@ -26,6 +26,7 @@
 20160221	mvh	Made print buffer much larger
 20181219	mvh	Added OnTCP
 20260913	mvh	If defined use vsnprintf to avoid buffer overrun
+20261215	mmd	Zero terminate vsnprintf output
 */
 
 #	include	<stdio.h>
@@ -299,6 +300,7 @@ int Debug::printf(const char *fmt, ...)
 #else
   vsprintf(s + iLength, fmt, vargs);
 #endif
+  s[sizeof(s)-1] = 0;
   va_end(vargs);
 
   LeaveCriticalSection(&CriticalFile);

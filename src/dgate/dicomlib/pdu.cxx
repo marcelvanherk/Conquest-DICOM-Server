@@ -53,6 +53,7 @@
 20261019    mmd    Connect keeps SCPSCURoles proposed by caller (for storage commitment event)
 20261019    mvh    Merged mmd StorageCommitment change; although this code is also in InterogateAAssociateRQ
 20261104    mvh    Pass IP address into multiplex; fix by Marcin Makalowski DivNet/MakeIT divinus
+20261215    mmd    Log rejected AE titles as text, not as format
 */
 /****************************************************************************
           Copyright (C) 1995, University of California, Davis
@@ -397,7 +398,7 @@ BOOL	PDU_Service	::	InterogateAAssociateRQ()
 		AAssociateRJ :: Result = 1;	// Permanent
 		AAssociateRJ :: Write ( *this );
 		DicomError(DCM_ERROR_ASSOCIATION, "Calling AE title not accepted", 0);
-		DicomError(DCM_ERROR_ASSOCIATION, (char *)(AAssociateRQ :: CallingApTitle), 0);
+		DicomErrorText(DCM_ERROR_ASSOCIATION, (char *)(AAssociateRQ :: CallingApTitle));
 		return ( FALSE );
 		}
 	if(!ShouldIAcceptLocalApTitle(AAssociateRQ :: CalledApTitle))
@@ -407,7 +408,7 @@ BOOL	PDU_Service	::	InterogateAAssociateRQ()
 		AAssociateRJ :: Result = 1;	// Permanent
 		AAssociateRJ :: Write ( *this );
 		DicomError(DCM_ERROR_ASSOCIATION, "Called AE title not accepted", 0);
-		DicomError(DCM_ERROR_ASSOCIATION, (char *)(AAssociateRQ :: CalledApTitle), 0);
+		DicomErrorText(DCM_ERROR_ASSOCIATION, (char *)(AAssociateRQ :: CalledApTitle));
 		return ( FALSE );
 		}
 	if(!ShouldIAcceptApplicationContext(AAssociateRQ :: AppContext))

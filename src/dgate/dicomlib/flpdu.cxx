@@ -11,6 +11,7 @@ Spectra 0014 - Wed, 12 Feb 2014 15:48:27 -0200: Patch mismatches new/delete in f
                         InitializeFrom(): not GNUC specific
 20261005	mvh	Call virtual ShouldIAcceptLocalMapped, ShouldIAcceptRemoteMapped
 20261010	mvh	Pass IP address to these; call with cleaned AE
+20261215	mmd	Log tested transfer syntax as text, not as format
 */
 
 /****************************************************************************
@@ -546,7 +547,7 @@ CheckedPDU_Service	::	CanYouHandleTransferSyntax (
 char test[1000];
 sprintf(test, "Testing transfer: '%s' against list #%d = '%s'", (char*) TrnSyntax.TransferSyntaxName.GetBuffer(1), Index, 
 (char *) UID ( TransferUIDList [ Index ]).GetBuffer(1));
-DicomError(DCM_ERROR_DEBUG, test, 0);
+DicomErrorText(DCM_ERROR_DEBUG, test);
 
 		if ( UID ( TransferUIDList [ Index ] ) ==
 			TrnSyntax.TransferSyntaxName)

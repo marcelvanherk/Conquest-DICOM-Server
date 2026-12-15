@@ -7,6 +7,7 @@ bcb 20091231: Changed char* to const char* for gcc4.2 warnings
 mvh 20100111: Merged
 mvh 20110231: DicomError returns FALSE when handler not installed - to allow some errors to pass
 mvh 20110605: Added DCM_ERROR_ASSOCIATION
+mmd 20261215: Added DicomErrorText
 */
 
 //#	define	DEBUG_VERSION
@@ -76,6 +77,7 @@ mvh 20110605: Added DCM_ERROR_ASSOCIATION
 typedef void (*DeepErrorCall)(int error,const char *message, int info);
 void SetDicomErrorHandler(DeepErrorCall handler);
 BOOL DicomError(int error,const char *message, int info);
+BOOL DicomErrorText(int error, const char *text);		// text is logged as it is
 
 extern BOOL ConfigPadAEWithZeros;
 

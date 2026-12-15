@@ -21,6 +21,7 @@ dom 20250214: Fixed copy-paste errors that didn't replace CalledApTitle with `Ca
 mvh 20260817: Fixed potential buffer overrun reading UIDs (dutchypoo (https://github.com/dutchypoo))
 mvh 20261214: Fixed two potential buffer overruns in ImplementationVersion and SCPSCURoleSelect (HoYeon Kuk (GitHub: kukhoyeon))
 mvh 20261214: Limit size of .Kill for unknown messages (HoYeon Kuk (GitHub: kukhoyeon))
+mvh 20261215: Marcin fixed that added 0 byte to SCPSCURoleSelect was in wrong place
 */
 
 /****************************************************************************
@@ -710,7 +711,7 @@ BOOL	SCPSCURoleSelect	::	ReadDynamic(Buffer	&Link)
 	Link >> TL;
 	if (TL>64) return FALSE;
 	Link.Read((BYTE*) uid.GetBuffer(1), TL);
-	uid.GetBuffer(Length)[Length] = '\0';
+	uid.GetBuffer(TL)[TL] = '\0';
 	uid.SetLength(TL);
 	Link >> SCURole;
 	Link >> SCPRole;

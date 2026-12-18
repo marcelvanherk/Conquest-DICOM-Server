@@ -22,6 +22,7 @@ mvh 20260817: Fixed potential buffer overrun reading UIDs (dutchypoo (https://gi
 mvh 20261214: Fixed two potential buffer overruns in ImplementationVersion and SCPSCURoleSelect (HoYeon Kuk (GitHub: kukhoyeon))
 mvh 20261214: Limit size of .Kill for unknown messages (HoYeon Kuk (GitHub: kukhoyeon))
 mvh 20261215: Marcin fixed that added 0 byte to SCPSCURoleSelect was in wrong place
+mvh 20261218: Fix small leak (mmd U29)
 */
 
 /****************************************************************************
@@ -817,6 +818,7 @@ BOOL	UserInformation	::	ReadDynamic(Buffer	&Link)
 				Role->ReadDynamic(Link);
 				Count = Count - Role->Size();
 				SCPSCURole.Add(*Role);
+				delete Role; // mmd U29
 				break;
 			case	0x55:
 //				fprintf(stderr, "Reading Implemenation Version Count = %d\n", Count);

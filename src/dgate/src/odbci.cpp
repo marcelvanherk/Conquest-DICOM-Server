@@ -195,6 +195,7 @@
 20261027   mmd    dbase open error: errno read directly; no #define _errno errno (with the Microsoft
                   CRT and mingw-w64 errno is (*_errno()), the macro broke every later errno)
 20261030   mvh    Merged mmd change for new MS compiler
+20261218   mvh    MySQL/MariaDB connection no longer passes CLIENT_MULTI_STATEMENTS (65536) (mmd U7)
 */
 
 /*
@@ -3335,7 +3336,7 @@ BOOL	Database :: Open (
 			return (TRUE);
 		}
 #ifndef DARWIN
-		if (!((mydata = mysql_init((MYSQL*)NULL)) && mysql_real_connect(mydata,host,User,lPassword,NULL,port,NULL,65536)))
+		if (!((mydata = mysql_init((MYSQL*)NULL)) && mysql_real_connect(mydata,host,User,lPassword,NULL,port,NULL,0)))
 		{
 			OperatorConsole.printf("***Cannot connect to MySQL on port %d\n", port);
 			OperatorConsole.printf("***MySQL Error message: %s\n", mysql_error(mydata));
@@ -3344,7 +3345,7 @@ BOOL	Database :: Open (
 			return (FALSE);
 		}
 #else //DARWIN has mysql built in, lets try and start it.
-		if (!((mydata = mysql_init((MYSQL*)NULL)) && mysql_real_connect(mydata,host,User,lPassword,NULL,port,NULL,65536)))
+		if (!((mydata = mysql_init((MYSQL*)NULL)) && mysql_real_connect(mydata,host,User,lPassword,NULL,port,NULL,0)))
 		{
 			mysql_close(mydata);
 			mydata = NULL;
@@ -3359,7 +3360,7 @@ BOOL	Database :: Open (
 				sleep(4); //Wait for it to start, it's slow.
 			}
 			//Try again, if not, report & bail
-			if (!((mydata = mysql_init((MYSQL*)NULL)) && mysql_real_connect(mydata,host,User,lPassword,NULL,port,NULL,65536)))
+			if (!((mydata = mysql_init((MYSQL*)NULL)) && mysql_real_connect(mydata,host,User,lPassword,NULL,port,NULL,0)))
 			{
 				OperatorConsole.printf("***Cannot connect to MySQL on port %d\n", port);
 				OperatorConsole.printf("***MySQL Error message: %s\n", mysql_error(mydata));

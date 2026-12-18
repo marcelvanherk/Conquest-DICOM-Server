@@ -44,6 +44,7 @@
 //20190117   mvh    Default MaxSubLen to 4096 for if not set
 //20190126   mvh    Reduced blocksize by 6; now DCMGETSCU etc work
 //20201224   mvh    Added error handling
+//20261218   mvh    free(Data) instead of delete Data (mmd U36)
 
 #	include	"dicom.hpp"
 
@@ -96,7 +97,7 @@ MemoryBuffer	::	~MemoryBuffer ()
 	{
 	if(DestructFlag)
 		if(Data)
-			delete Data;
+			free(Data); // mmd U36
 	}
 
 BOOL	LinkedBuffer	::	Fill(Buffer	&Link, UINT	Count)

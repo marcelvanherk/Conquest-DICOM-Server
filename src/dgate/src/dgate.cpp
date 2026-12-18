@@ -1303,7 +1303,10 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261215	mmd	Received text is never used as a printf format and messages are bounded
 			object dump (DumpVR, PrintUDATA): buffers fit the longest item, AT lists are cut to 31
 			values and depth mark to 255; file name in the export: header limited
-20261215	mvh	---- RELEASE 1.5.0h
+20261218	mvh	Script passed to move/get under ca_script(mmd U1) protects queue entry lenghts (U2) 
+			protect data (U32 U35), parsing of WADO bridge (U37); remove DEAD (U38)
+			Move the special operations 0x2bad and 0xfbad after ca_store checks (mmd U11)
+20261218	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
 */
@@ -5360,22 +5363,22 @@ int SearchDICOMObject(DICOMObject *DDO, const char *desc, char *result, Array < 
 			else
 				{
 				UINT16 TypeCode = VRType.RunTimeClass(g, e, NULL);
-				if      (TypeCode== 'UL')
-				  for (int i=0;i<vr->Length/4;i++) sprintf(result+strlen(result), "%u\\", (unsigned int)(((UINT32*)(vr->Data))[i]));
+				if      (TypeCode== 'UL')	// mmd U32
+				  for (int i=0;i<vr->Length/4 && strlen(result)<240;i++) sprintf(result+strlen(result), "%u\\", (unsigned int)(((UINT32*)(vr->Data))[i]));
 				else if (TypeCode== 'US') //sprintf(result, "%u", (unsigned int)(*(UINT16*)(vr->Data)));
-				  for (int i=0;i<vr->Length/2;i++) sprintf(result+strlen(result), "%u\\", (unsigned int)(((UINT16*)(vr->Data))[i]));
+				  for (int i=0;i<vr->Length/2 && strlen(result)<240;i++) sprintf(result+strlen(result), "%u\\", (unsigned int)(((UINT16*)(vr->Data))[i]));
 				else if (TypeCode== 'SL') //sprintf(result, "%d", (int)(*(INT32*)(vr->Data)));
-				  for (int i=0;i<vr->Length/4;i++) sprintf(result+strlen(result), "%d\\", (int)(((INT32*)(vr->Data))[i]));
+				  for (int i=0;i<vr->Length/4 && strlen(result)<240;i++) sprintf(result+strlen(result), "%d\\", (int)(((INT32*)(vr->Data))[i]));
 				else if (TypeCode== 'SS') //sprintf(result, "%d", (int)(*(INT16*)(vr->Data)));
-				  for (int i=0;i<vr->Length/2;i++) sprintf(result+strlen(result), "%d\\", (int)(((INT16*)(vr->Data))[i]));
+				  for (int i=0;i<vr->Length/2 && strlen(result)<240;i++) sprintf(result+strlen(result), "%d\\", (int)(((INT16*)(vr->Data))[i]));
 				else if (TypeCode== 'FD')
-				  for (int i=0;i<vr->Length/8;i++) sprintf(result+strlen(result), "%f\\", (double)(((double*)(vr->Data))[i]));
+				  for (int i=0;i<vr->Length/8 && strlen(result)<210;i++) sprintf(result+strlen(result), "%f\\", (double)(((double*)(vr->Data))[i]));
 				else if (TypeCode== 'OF')
-				  for (int i=0;i<vr->Length/4;i++) sprintf(result+strlen(result), "%f\\", (double)(((float*)(vr->Data))[i]));
+				  for (int i=0;i<vr->Length/4 && strlen(result)<210;i++) sprintf(result+strlen(result), "%f\\", (double)(((float*)(vr->Data))[i]));
 				else if (TypeCode== 'FL')
-				  for (int i=0;i<vr->Length/4;i++) sprintf(result+strlen(result), "%f\\", (double)(((float*)(vr->Data))[i]));
+				  for (int i=0;i<vr->Length/4 && strlen(result)<210;i++) sprintf(result+strlen(result), "%f\\", (double)(((float*)(vr->Data))[i]));
 				else if (TypeCode== 'OW')
-				  for (int i=0;i<vr->Length/2;i++) sprintf(result+strlen(result), "%d\\", (int)(((INT16*)(vr->Data))[i]));
+				  for (int i=0;i<vr->Length/2 && strlen(result)<240;i++) sprintf(result+strlen(result), "%d\\", (int)(((INT16*)(vr->Data))[i]));
 				else
 				{ strncpy(result, (char*)vr->Data, vr->Length);
   	                	  result[vr->Length] = 0;
@@ -12159,16 +12162,17 @@ void export_queueN(struct conquest_queue **q, char *pszFileName, int N, char *ps
 
   memset(data, 0, 1536);
 
-  strcpy(data,           pszFileName);
-  strcpy(data+1024,       pszModality);
-  strcpy(data+1024+18,    pszStationName);
-  strcpy(data+1024+18+18, pszSop);
+  // mmd U2
+  strncpy(data,           pszFileName, 1024-1);
+  strncpy(data+1024,       pszModality, 18-1);
+  strncpy(data+1024+18,    pszStationName, 18-1);
+  strncpy(data+1024+18+18, pszSop, 66-1);
          data[1024+18+18+66] = N;
-  strcpy(data+1024+18+18+66+4, patid);
+  strncpy(data+1024+18+18+66+4, patid, 66-1);
 
-  if(calling) strcpy(data+1024+18+18+66+4+66, calling);
-  if(called)  strcpy(data+1024+18+18+66+4+66+18, called);
-  if(script)  strcpy(data+1024+18+18+66+4+66+18+18, script);
+  if(calling) strncpy(data+1024+18+18+66+4+66, calling, 18-1);
+  if(called)  strncpy(data+1024+18+18+66+4+66+18, called, 18-1);
+  if(script)  strncpy(data+1024+18+18+66+4+66+18+18, script, 303-1);
 
   into_queue(*q, data);
 }
@@ -21544,6 +21548,7 @@ BOOL StorageApp ::	StorageCommitmentSupport( CheckedPDU_Service *PDU, DICOMComma
 
 	vr = DCO->GetVR(0x0000, 0x1008);
 	if (!vr) return FALSE;
+	if (vr->Length<2) return FALSE; // mmd U35
 #if NATIVE_ENDIAN == LITTLE_ENDIAN //Little Endian
 	if ((int)(*((unsigned short*)vr->Data))!=1) return FALSE;
 #else //Big Endian like Apple power pc
@@ -24222,7 +24227,7 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 			cgi_parse(begin, presentationUID,   "presentationUID",    "", sizeof(presentationUID)); // ignored for now
 			
 			char bridge[65];
-			cgi_parse(bridge, bridge,   "bridge",    "", sizeof(bridge));
+			cgi_parse(begin, bridge,   "bridge",    "", sizeof(bridge)); // mmd U37
 			
 			char obj[256];
 			sprintf(obj, "%-0.64s\\%-0.64s\\%-0.64s", studyUID, seriesUID, objectUID);
@@ -24837,7 +24842,8 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 	int			ThreadNum;
 	DICOMDataObject		*PrintData[100];
 	char			OrgMoveAE[17], OwnAE[17];
-	char blank[] = "";
+	char 			blank[] = "";
+	BOOL			allowscript = FALSE;
 
 #ifdef __GNUC__ //Warnings
 	vrsilent = NULL;
@@ -25040,16 +25046,17 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 		
 		SilentText[0]=0;
 		vrsilent = DCO.GetVR(0x9999, 0x0400);
-                if (vrsilent)
-                {
-#if NATIVE_ENDIAN == LITTLE_ENDIAN //Little Endian
-                  if ( *((unsigned int*)vrsilent->Data) == 0x44414544)
-#else //Big Endian like Apple power pc
-                  if ( SwitchEndian(*((unsigned int*)vrsilent->Data)) == 0x44414544)
-#endif
-                  { FirstTime = FirstTime-1;
-                    FirstTime = (FirstTime+1) / FirstTime;
-                  }
+                if (vrsilent) // mmd U38
+                {	
+//#if NATIVE_ENDIAN == LITTLE_ENDIAN //Little Endian // mmd U38
+//                  { if ( *((unsigned int*)vrsilent->Data) == 0x44414544)
+//#else //Big Endian like Apple power pc
+//                  { if ( SwitchEndian(*((unsigned int*)vrsilent->Data)) == 0x44414544)
+//#endif
+//                    { FirstTime = FirstTime-1;
+//                      FirstTime = (FirstTime+1) / FirstTime;
+//                    }
+//		  }
 
 		  if(vrsilent->Length>0 && vrsilent->Length<sizeof(SilentText)-1)
 		  { vrsilent->GetString(SilentText, sizeof(SilentText));
@@ -25121,7 +25128,19 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 				}
 			}
 
-	        if (DebugLevel>=1) NonDestructiveDumpDICOMObject(&DCO);
+		/* check for NKI specific command vr: apply script during move/get mmd U1 */
+		vr = DCO.GetVR(0x9999, 0x0900);
+		//////// if (!vr) vr = DDO.GetVR(0x9999, 0x0900);
+		if (vr)
+			{
+			if (!checkaccess(ca_script, ConnectedIP))
+				{
+				OperatorConsole.printf("\t*** C-Move/C-Get script NOT ALLOWED from: %d.%d.%d.%d\n", ConnectedIP&255, (ConnectedIP>>8)&255, (ConnectedIP>>16)&255, (ConnectedIP>>24)&255);
+				continue;
+				}
+			}
+
+		if (DebugLevel>=1) NonDestructiveDumpDICOMObject(&DCO);
 
 		/* check for NKI specific command command vr: echo to console */
 		vr = DCO.GetVR(0x9999, 0x0300);
@@ -25137,25 +25156,6 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 
 		SOPUnknownStorage.nopreget = FALSE;
 		
-		// special: moves to self are blocked from triggering a move to self
-		if (orgmessageid==0xfbad)
-			{
-			sprintf(OwnAE, "%-16s", MYACRNEMA);
-	  		SOPUnknownStorage.nopreget = memcmp(OwnAE, OrgMoveAE, 16)==0;	// avoid loops
-			}
-
-		// special: moves to self for WADO bridge: image is saved, converted and deleted
-		if (orgmessageid==0x2bad)
-			{
-			sprintf(OwnAE, "%-16s", MYACRNEMA);
-			if (memcmp(OwnAE, OrgMoveAE, 16)==0)
-				{
-				MyBridgeStorage SOPBridgeStorage;
-				SOPBridgeStorage.Read(&PDU, &DCO, DDO);
-				continue;
-				}
-			}
-
 		// per IP blocking or passing of individual commands (for full block/pass use dgatesop.lst)
 		if (commandfield==0x0001) 
 			{
@@ -25188,12 +25188,34 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 				OperatorConsole.printf("*** C-Move NOT ALLOWED from: %d.%d.%d.%d\n", ConnectedIP&255, (ConnectedIP>>8)&255, (ConnectedIP>>16)&255, (ConnectedIP>>24)&255);
 				continue;
 				}
+			allowscript = checkaccess(ca_script, ConnectedIP);
 			}
+
 		if (commandfield==0x0110) 
 			{
 			if (!checkaccess(ca_cget, ConnectedIP))
 				{
 				OperatorConsole.printf("*** C-Get NOT ALLOWED from: %d.%d.%d.%d\n", ConnectedIP&255, (ConnectedIP>>8)&255, (ConnectedIP>>16)&255, (ConnectedIP>>24)&255);
+				continue;
+				}
+			allowscript = checkaccess(ca_script, ConnectedIP);
+			}
+
+		// special: moves to self are blocked from triggering a move to self (moved below access checks mmd U11)
+		if (orgmessageid==0xfbad)
+			{
+			sprintf(OwnAE, "%-16s", MYACRNEMA);
+	  		SOPUnknownStorage.nopreget = memcmp(OwnAE, OrgMoveAE, 16)==0;	// avoid loops
+			}
+
+		// special: moves to self for WADO bridge: image is saved, converted and deleted
+		if (orgmessageid==0x2bad)
+			{
+			sprintf(OwnAE, "%-16s", MYACRNEMA);
+			if (memcmp(OwnAE, OrgMoveAE, 16)==0)
+				{
+				MyBridgeStorage SOPBridgeStorage;
+				SOPBridgeStorage.Read(&PDU, &DCO, DDO);
 				continue;
 				}
 			}
@@ -25337,7 +25359,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			}
 
 
-		if(SOPPatientRootRetrieveNKI.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPPatientRootRetrieveNKI.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 	#ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25348,7 +25370,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 			}
 		
-		if(SOPPatientRootRetrieveGeneric.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPPatientRootRetrieveGeneric.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 	#ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25359,7 +25381,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 			}
 		
-		if(SOPPatientRootGetGeneric.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPPatientRootGetGeneric.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 #ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25380,7 +25402,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 			}
 		
-		if(SOPStudyRootRetrieveNKI.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPStudyRootRetrieveNKI.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 #ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25391,7 +25413,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 				}
 
-		if(SOPStudyRootRetrieveGeneric.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPStudyRootRetrieveGeneric.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 	#ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25402,7 +25424,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 			}
 
-		if(SOPStudyRootGetGeneric.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPStudyRootGetGeneric.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 #ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25433,7 +25455,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 			}
 
-		if(SOPPatientStudyOnlyRetrieveNKI.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPPatientStudyOnlyRetrieveNKI.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 #ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25444,7 +25466,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 			}
 
-		if(SOPPatientStudyOnlyRetrieveGeneric.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPPatientStudyOnlyRetrieveGeneric.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 #ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -25455,7 +25477,7 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 			continue;
 			}
 
-		if(SOPPatientStudyOnlyGetGeneric.Read (&PDU, &DCO, (void *)&ratd))
+		if(SOPPatientStudyOnlyGetGeneric.Read (&PDU, &DCO, (void *)&ratd, allowscript))
 			{
 #ifdef	DEBUG_MODE
 			if (!vrsilent)
@@ -27114,7 +27136,11 @@ static void DgateCgi(char *ext, char *argv0, int argc, char **argv)
 
   /* just generates a bitmap */
   if (strcmp(mode, "slice")==0)
-  { sprintf(command, "convert_to_%s:%s,%s,cgi,%s", graphic, slice2, size, lw);
+  { if (strchr(graphic, ',')) exit(1); // mmd U16
+    if (strchr(slice2, ',')) exit(1);
+    if (strchr(size, ',')) exit(1);
+    if (strchr(lw, ',')) exit(1);
+    sprintf(command, "convert_to_%s:%s,%s,cgi,%s", graphic, slice2, size, lw);
     SendServerCommand("", command, console, NULL, FALSE);
     exit(0);
   };

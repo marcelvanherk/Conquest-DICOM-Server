@@ -86,6 +86,7 @@
 20260906	mvh	Use VR->GetString
 20260907	mvh	Pass lenghts to DICOM2SQL functions and MakeSafe functions
 20260907	mvh	Move SetString here (only used here) and changed interface to return size
+20261218	mvh	Make SQL injection impossible through 9999,0c00/1/2; SORT LIMIT OFFSET (mmd U6)
 */
 
 #ifndef	WHEDGE
@@ -829,6 +830,20 @@ static VR *ComputeField(DICOMDataObject *DDO, int group, int element, UINT16 mas
 	return vr;
 	}
 
+BOOL isName(char *t) 
+{ for (int i=0; i<strlen(t); i++) 
+  { if ((t[i]<'a' || t[i]>'z') && (t[i]<'A' || t[i]>'Z')) return FALSE;
+  }
+  return TRUE;
+}
+
+BOOL isNumber(char *t) 
+{ for (int i=0; i<strlen(t); i++) 
+  { if (t[i]<'0' || t[i]>'9') return FALSE;
+  }
+  return TRUE;
+}
+	
 BOOL	QueryOnPatient (
 	DICOMDataObject *DDO,
 	Array < DICOMDataObject *> *ADDO)
@@ -949,6 +964,7 @@ BOOL	QueryOnPatient (
 			if(vr->Element == 0x0c00)
 				{
 				vr->GetString(Order, sizeof(Order));
+				if (!isName(Order)) continue; // mmd U6
 				if (strstr(Order, "Number")) 
                                 { Order[10]=0;
                                   if (DB.db_type!=DT_POSTGRES) sprintf(OrderCalc, "(%s+0)", Order);
@@ -968,15 +984,21 @@ BOOL	QueryOnPatient (
 			if(vr->Element == 0x0c01)
 				{
                                 int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " LIMIT ");
-				vr->GetString(OrderCalc+len+7, sizeof(OrderCalc)-len-7);
+				strcat(OrderCalc+len+7, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x0c02)
 				{
                                 int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " OFFSET ");
-				vr->GetString(OrderCalc+len+8, sizeof(OrderCalc)-len-8);
+				strcat(OrderCalc+len+8, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x9999)
@@ -1374,6 +1396,7 @@ BOOL	QueryOnStudy (
 			if(vr->Element == 0x0c00)
 				{
 				vr->GetString(Order, sizeof(Order));
+				if (!isName(Order)) continue; // mmd U6
 				if (strstr(Order, "Number")) 
                                 { Order[10]=0;
                                   if (DB.db_type!=DT_POSTGRES) sprintf(OrderCalc, "(%s+0)", Order);
@@ -1393,15 +1416,21 @@ BOOL	QueryOnStudy (
 			if(vr->Element == 0x0c01)
 				{
                                 int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " LIMIT ");
-				vr->GetString(OrderCalc+len+7, sizeof(OrderCalc)-len-7);
+				strcat(OrderCalc+len+7, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x0c02)
 				{
                                 int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " OFFSET ");
-				vr->GetString(OrderCalc+len+8, sizeof(OrderCalc)-len-8);
+				strcat(OrderCalc+len+8, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x9999)
@@ -1798,6 +1827,7 @@ BOOL	QueryOnSeries (
 			if(vr->Element == 0x0c00)
 				{
 				vr->GetString(Order, sizeof(Order));
+				if (!isName(Order)) continue; // mmd U6
 				if (strstr(Order, "Number")) 
                                 { Order[10]=0;
                                   if (DB.db_type!=DT_POSTGRES) sprintf(OrderCalc, "(%s+0)", Order);
@@ -1817,15 +1847,21 @@ BOOL	QueryOnSeries (
 			if(vr->Element == 0x0c01)
 				{
                                 int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " LIMIT ");
-				vr->GetString(OrderCalc+len+7, sizeof(OrderCalc)-len-7);
+				strcat(OrderCalc+len+7, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x0c02)
 				{
                                 int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " OFFSET ");
-				vr->GetString(OrderCalc+len+8, sizeof(OrderCalc)-len-8);
+				strcat(OrderCalc+len+8, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x9999)
@@ -2276,6 +2312,7 @@ BOOL	QueryOnImage (
 			if(vr->Element == 0x0c00)
 				{
 				vr->GetString(Order, sizeof(Order));
+				if (!isName(Order)) continue; // mmd U6
 				if (strstr(Order, "Number")) 
                                 { Order[10]=0;
                                   if (DB.db_type!=DT_POSTGRES) sprintf(OrderCalc, "(%s+0)", Order);
@@ -2294,16 +2331,22 @@ BOOL	QueryOnImage (
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x0c01)
 				{
-                                int len = strlen(OrderCalc);
+				int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " LIMIT ");
-				vr->GetString(OrderCalc+len+7, sizeof(OrderCalc)-len-7);
+				strcat(OrderCalc+len+7, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x0c02)
 				{
                                 int len = strlen(OrderCalc);
+				char tmp[10]; // mmd U6
+				vr->GetString(tmp, sizeof(tmp));
+				if (!isNumber(tmp)) continue;
                                 strcat(OrderCalc, " OFFSET ");
-				vr->GetString(OrderCalc+len+8, sizeof(OrderCalc)-len-8);
+				strcat(OrderCalc+len+8, tmp);
                                 }
 		if(vr->Group == 0x9999)
 			if(vr->Element == 0x9999)

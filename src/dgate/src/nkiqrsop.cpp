@@ -293,6 +293,8 @@
 20261030	mvh	Luca found that GetVR(0x7fe0, 0x0010) can be NULL before DePlane or DeYBRFULL; now tested
 20261104	mvh     Avoid out of bound copy into s[64] (Marek Figielski, vanilla pl)
 20261212	mvh     Avoid overflow in nki decompressor RLE (Reported-by: Deus Rex research team <research@deusrex.ai>)
+20261218	mvh	Better data error handling (mmd U23 U25 U39), buffer potentially too small (mmd U24)
+20261218	mvh	allowscript passed to move/get (mmd U1)
 */
 
 //#define bool BOOL
@@ -477,7 +479,8 @@ BOOL	StandardRetrieveNKI	::	Read (
 	ExtendedPDU_Service		*PDU,
 	DICOMCommandObject		*DCO,
 	void				*ExtraBytes,
-	BOOL				cget
+	BOOL				cget,
+	BOOL				allowscript
 	)
 	{
 	UID	MyUID, uid, iUID, AppUID ("1.2.840.10008.3.1.1.1");
@@ -498,6 +501,8 @@ BOOL	StandardRetrieveNKI	::	Read (
 	char		Called[20], Calling[20];
 	BOOL		StripGroup2, Cancelled;
 	int             splitinto=1, splitselect=0;
+	char 		script[1024];
+	script[0]=0;
 
 	GetUID(MyUID);
 
@@ -532,7 +537,19 @@ BOOL	StandardRetrieveNKI	::	Read (
 			return ( FALSE ); // my SOP, but wrong command
 			}
 		}
-
+		
+	// read optional requested custom script and test if allowed (mmd U1)
+	vr = DCO->GetVR(0x9999, 0x0900);
+		if (vr)
+			{ 
+			vr->GetString(script, sizeof(script));
+			if (script[0] && !allowscript)
+				{
+				SystemDebug.printf("Get/Retrieve: script passed without permission\n");
+				return ( FALSE );
+				}
+			}
+		
 	if (!cget)
 		{
 		NewPDU.AttachRTC(&VRType);
@@ -814,8 +831,6 @@ BOOL	StandardRetrieveNKI	::	Read (
 					{
 					char mode[16];
 					int MaxCompression=5;
-					char script[1024];
-					script[0]=0;
 
 					// compression from transfer syntax negotiation
 					strcpy(mode, AcceptedCompress);
@@ -825,13 +840,6 @@ BOOL	StandardRetrieveNKI	::	Read (
 						if (vr)
 						{ 
 						vr->GetString(mode, sizeof(mode));
-						}
-
-					// optional requested custom script
-					vr = DCO->GetVR(0x9999, 0x0900);
-						if (vr)
-						{ 
-						vr->GetString(script, sizeof(script));
 						}
 
 					vr = DCO->GetVR(0x9999, 0x0600);
@@ -844,7 +852,7 @@ BOOL	StandardRetrieveNKI	::	Read (
 							mode[1] = MaxCompression + '0';
 
 					recompress(&iDDO, mode, "", StripGroup2, PDU);
-					if (script[0])
+					if (script[0] && allowscript)
 						CallImportConverterN(DCO, iDDO, -1, NULL, NULL, NULL, NULL, PDU, NULL, script);
 					}
 
@@ -1628,7 +1636,7 @@ int nki_private_decompress(short int *dest, signed char *src, int size)
   retvalue = npixels = pHeader->iOrgSize;
   iMode = pHeader->iMode;		// safety: this value is checked in case statement
 
-  if (npixels<1) return 0;		// safety: check for invalid npixels value
+  if (npixels<2) return 0;		// safety: check for invalid npixels value // mmd U23
 
   /* Up till now only Mode=1, 2, 3, and 4 are supported */
 
@@ -2156,7 +2164,7 @@ BOOL CompressNKI(DICOMDataObject* pDDO, int CompressMode /* = 2 */)
   pVR = pDDO->GetVR(0x7fe0, 0x0010);
   if (pVR && (pVR->Length != 0xffffffff) && (pVR->Length != 0x0))
   { /* Compress it */
-    pCompressed = (signed char*) malloc((pVR->Length/2) * 3 + 10);
+    pCompressed = (signed char*) malloc((pVR->Length/2) * 3 + 20); // mmd U24
     if (!pCompressed)
       return FALSE;
 
@@ -2559,6 +2567,8 @@ int ScaleClip(DICOMDataObject* pDDO, int factor, int clip)
   if (!iNbPixels)
     return TRUE;
   
+  if (factor<1) return FALSE; // mmd U25
+
   if (!DecompressNKI(pDDO))		/* Pixeldata must first be decompressed */
     return FALSE;
 
@@ -2606,6 +2616,7 @@ int MaybeScrub(DICOMDataObject* pDDO, DICOMCommandObject* pDCO)
 
 	vr = pDCO->GetVR(0x9999, 0x0202);
 	if (vr==NULL) return false;
+	if (vr->Length==0) return false; // mmd U39
 
 	list = (char *)malloc(vr->Length+6);
 	list[0]=((char *)(vr->Data))[0];

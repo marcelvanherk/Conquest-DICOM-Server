@@ -38,6 +38,7 @@
 20261008	mvh	Fix above for passed *A having spaces after the AE
 20261010	mvh	Call now with IP passed and *A without spaces
 20261010	mvh	Added CheckIPofRemoteAE; for now only works for numeric IP4 address in acrnema.map
+20261218	mvh	Added allowscript parameter to all RETRIEVE/GET Read functions (mmd U1)
 */
 
 #ifdef LUA51EXTERN
@@ -161,7 +162,7 @@ class	StandardRetrieveNKI	:
 		virtual	BOOL	QualifyOn ( BYTE *, BYTE *, BYTE *, BYTE *, BYTE * ) = 0;
 		virtual	BOOL	CallBack (	DICOMCommandObject	*,
 						DICOMDataObject	* ) = 0;
-		BOOL	Read (	ExtendedPDU_Service *, DICOMCommandObject *, void *ExtraBytes, BOOL cget );
+		BOOL	Read (	ExtendedPDU_Service *, DICOMCommandObject *, void *ExtraBytes, BOOL cget, BOOL allowscript );
 		BOOL	Write ( PDU_Service	*, DICOMDataObject	*, BYTE	*);
 		BOOL	WriteGet ( PDU_Service	*, DICOMDataObject	*, Array < DICOMDataObject *> *);
 	};
@@ -176,8 +177,9 @@ class	PatientRootRetrieveNKI	:
 
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -196,8 +198,9 @@ class	StudyRootRetrieveNKI	:
 		
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -216,8 +219,9 @@ class	PatientStudyOnlyRetrieveNKI	:
 		
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -236,8 +240,9 @@ class	PatientRootRetrieveGeneric	:
 
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -256,8 +261,9 @@ class	StudyRootRetrieveGeneric	:
 		
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -276,8 +282,9 @@ class	PatientStudyOnlyRetrieveGeneric	:
 		
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, FALSE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -295,8 +302,9 @@ class	PatientRootGetGeneric	:
 
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, TRUE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, TRUE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -315,8 +323,9 @@ class	StudyRootGetGeneric	:
 		
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, TRUE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, TRUE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,
@@ -335,8 +344,9 @@ class	PatientStudyOnlyGetGeneric	:
 		
 		inline	BOOL	Read (	ExtendedPDU_Service	*PDU,
 					DICOMCommandObject	*DCO,
-					void 			*ExtraBytes )
-			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, TRUE ) ); };
+					void 			*ExtraBytes,
+					BOOL allowscript  )
+			{ return ( StandardRetrieveNKI :: Read ( PDU, DCO, ExtraBytes, TRUE, allowscript ) ); };
 
 		BOOL	Write (	PDU_Service	*PDU,
 						DICOMDataObject	*DDO,

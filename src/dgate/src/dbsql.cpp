@@ -253,6 +253,8 @@ Spectra0015: Thu, 6 Mar 2014 15:34:35 -0300: Fix mismatched new/delete in dbsql.
 20261012	mvh	The above change lost handling of binary tag values, reintroduced  (SM1312, Mahesh)
 20261104	mvh	Limit potential LastPatid out of bound copy (Marek Figielski, vanilla pl)
 20261215	mmd	Log SQL of SetPatientIDStudy as text, not as format
+20261217	mvh	Catch SQL injection through modality and patient ID (mmd U5)
+20261218	mvh	Protect data (mmd U41 U8)
 */
 
 #define NCACHE 256
@@ -1372,7 +1374,8 @@ SaveToDataBase(
 	  if (DB.Query(StudyTableName, "PatientID", s1, NULL))
 	  { DB.BindField (1, SQL_C_CHAR, s1, 128, &sdword);
 	    if (DB.NextRecord())
-	    { strcpy(LastPatid, s1);
+	    { strncpy(LastPatid, s1, sizeof(LastPatid)); // mmd U5
+              LastPatid[sizeof(LastPatid)-1]=0;
 	      if (LastPatid[0])
 	        OperatorConsole.printf("Empty patient ID in object, but database will use: %s\n", LastPatid);
 	    }
@@ -1682,7 +1685,8 @@ UpdateOrAddToTable(
 						DCMGateDB[Index].SQLType);
 				}
 
-			if (DCMGateDB[Index].Group==0x0008 && DCMGateDB[Index].Element==0x0061 && Modality)
+			if (DCMGateDB[Index].Group==0x0008 && DCMGateDB[Index].Element==0x0061 && Modality 
+			  && strchr(Modality, '\'')==NULL && strchr(Modality, '\\')==NULL) // mmd U5
 				{
 				if (UseEscapeStringConstants)
 					strcat ( Values, "E'" );
@@ -1699,7 +1703,8 @@ UpdateOrAddToTable(
 			strcat ( Updates, " = ");
 
 			// enter incoming modality into studymodality
-			if (DCMGateDB[Index].Group==0x0008 && DCMGateDB[Index].Element==0x0061 && Modality)
+			if (DCMGateDB[Index].Group==0x0008 && DCMGateDB[Index].Element==0x0061 && Modality 
+			  && strchr(Modality, '\'')==NULL && strchr(Modality, '\\')==NULL) // mmd U5
 				{
 				im = Index;
 				if (UseEscapeStringConstants)
@@ -1999,7 +2004,7 @@ cont:
 			if (DCMGateDB!=ImageDB)
 				into_UpdateCache(Updates);
 
-			if(SetPatientIDStudy && AllowEmptyPatientID)
+			if(SetPatientIDStudy && AllowEmptyPatientID && strchr(Patid, '\'')==NULL && strchr(Patid, '\\')==NULL) // mmd U5
 				{
 				char sql[512];
 				*strchr(Updates, ',')=0;
@@ -2296,7 +2301,8 @@ ChangeUID(char *OldUID, const char *Type, char *NewUID, char *Stage, Database *d
 	EnterCriticalSection(&ChangeUIDCritical);
 	
 	char old[512];
-	strcpy(old, OldUID);
+	strncpy(old, OldUID, sizeof(old));	// mmd U41
+	old[sizeof(old)-1]=0;
 	DICOM2SQLValue(old, sizeof(old));
 
 	sprintf(s, "OldUID = %s", old);
@@ -2945,8 +2951,9 @@ GetFileName(VR	*SOPInstance, char	*filename, char	*device, Database &ConnectedDB
 			{
 			if (ImageDB[Index].Group==0x0010 && ImageDB[Index].Element==0x0020)
 				{
-				char newpatid[128];
-				strcpy(newpatid, patid);
+				char newpatid[128];		// mmd U41
+				strncpy(newpatid, patid, 128);
+				newpatid[127]=0;
 				DICOM2SQLValue(newpatid, sizeof(newpatid)); // 20110105
 				sprintf(s+strlen(s), " AND ImagePat = %s", newpatid);
 				break;
@@ -2963,7 +2970,11 @@ GetFileName(VR	*SOPInstance, char	*filename, char	*device, Database &ConnectedDB
 			{
 			if (ImageDB[Index].Group==0x0020 && ImageDB[Index].Element==0x000d)
 				{ 
-				sprintf(s+strlen(s), " AND StudyInsta = '%s'", study);
+				char newuid[128];		// mmd U8
+				strncpy(newuid, study, 128);
+				newuid[127]=0;
+				DICOM2SQLValue(newuid, sizeof(newuid)); // 20110105
+				sprintf(s+strlen(s), " AND StudyInsta = '%s'", newuid);
 				break;
 				}
 			Index++;

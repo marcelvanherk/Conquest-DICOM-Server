@@ -78,6 +78,8 @@
 20240522	mvh	Fix lua: FilenameSyntax (998), incorrectly replaced .lua with .dcm
 20260906	mvh	Use VR->GetString
 20261013	mvh	%sopuid was trunctated due to typo
+20261218	mvh	Cleanup UIDS, StudyDate, Called and Calling before making filenames (mmd U9)
+20261218	mvh	Catch invalid UID (mmd U21)
 */
 
 #ifndef	WHEDGE
@@ -154,9 +156,9 @@ GetFileNameSyntax(unsigned int *maxfilenamelength)
 	}
 
 
-/* Cleanup e.g., patient name */
+/* Cleanup e.g., patient name, in uid mode keeps .'s */
 
-static void Cleanup(char *name)
+static void Cleanup(char *name, BOOL uid)
 	{
 	int Index;
 	unsigned char *Name = (unsigned char *)name;
@@ -164,7 +166,8 @@ static void Cleanup(char *name)
 	Index = 0;
 	while(Name[Index])
 		{
-		switch(Name[Index])
+		if (!uid || Name[Index]!='.')
+		  switch(Name[Index])
 			{
 			case	'/':
 			case	'\\':
@@ -309,6 +312,8 @@ GenerateFileName(
       			VR *vr;
 
 			vr = DDOPtr->GetVR(0x0008, 0x0018);
+			char sop[65]; vr->GetString(sop, sizeof(sop));
+			if (sop[0]==0 || strchr(sop, '*')!=NULL) return FALSE; // mmd U21
 			vr = new VR(0x0008, 0x0018, vr->Length, vr->Data, (BOOL) FALSE );
 			DDO.Push(vr);
 
@@ -470,22 +475,28 @@ GenerateFileName(
 		}
 
 	/* Cleanup various strings */
-	Cleanup(CName);
-	Cleanup(CID);
-	Cleanup(CStudyID);
-	Cleanup(CModality);
-	Cleanup(CSeries);
-	Cleanup(CImageNum);
-	Cleanup(CImageID);
-	Cleanup(CStudyDesc);
+	Cleanup(CName, FALSE);
+	Cleanup(CID, FALSE);
+	Cleanup(CStudyID, FALSE);
+	Cleanup(CModality, FALSE);
+	Cleanup(CSeries, FALSE);
+	Cleanup(CImageNum, FALSE);
+	Cleanup(CImageID, FALSE);
+	Cleanup(CStudyDesc, FALSE);
+	Cleanup(CSOPUID, TRUE); // mmd U9
+	Cleanup(CSeriesUID, TRUE);
+	Cleanup(CStudyUID, TRUE);
+	Cleanup(CStudyDate, TRUE);
 
 	Called[0]=0;
 	if (called) strcpy(Called, called);
         while (strlen(Called)>0 && Called[strlen(Called)-1]==' ') Called[strlen(Called)-1] = 0;
+	Cleanup(Called, FALSE);
 
 	Calling[0]=0;
 	if (calling) strcpy(Calling, calling);
         while (strlen(Calling)>0 && Calling[strlen(Calling)-1]==' ') Calling[strlen(Calling)-1] = 0;
+	Cleanup(Calling, FALSE);
 
 	/* make directory and filename for a range of FilenameSyntax values */
 	switch (iFileNameSyntax)
@@ -610,8 +621,8 @@ GenerateFileName(
 		    else if (memcmp(p, "callingae", 9)==0) i+=9, strcat(filename, Calling);
 		    else if (memcmp(p, "studydate", 9)==0) i+=9, strcat(filename, CStudyDate);
 		    else if (memcmp(p, "studydesc", 9)==0) i+=9, strcat(filename, CStudyDesc);
-                    else if (memcmp(p, "v"        , 1)==0) { i+=1+SearchDICOMObject(DDOPtr, p+1, ps); Cleanup(ps); }
-                    else if (memcmp(p, "V"        , 1)==0) { i+=1+SearchDICOMObject(DDOPtr, p+1, ps); Cleanup(ps); }
+                    else if (memcmp(p, "v"        , 1)==0) { i+=1+SearchDICOMObject(DDOPtr, p+1, ps); Cleanup(ps, FALSE); }
+                    else if (memcmp(p, "V"        , 1)==0) { i+=1+SearchDICOMObject(DDOPtr, p+1, ps); Cleanup(ps, FALSE); }
 
 
   	  	    // get substring of variable

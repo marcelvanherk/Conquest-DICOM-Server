@@ -727,7 +727,10 @@ When            Who     What
 20261116        mvh     Added nprint and ncommit
 20261117        mvh     IPs array size, build date
 20261129        mvh     FillAccesControl in new install; make sure allowonlymapped items are always written
-20261213        mvh     1.5.0h version
+20261218        mvh     No longer allow special operations like $ QUITGUI; affects web installer (mmd U33)
+20261219        mvh     Reading AllowedIPs/DeniedIPs check space after name to avoid confusion (mmd U4)
+20261219        mvh     Stop ladle with a lua: call to avoid keeping running
+20261219        mvh     1.5.0h version
 
 Todo for odbc: dgate64 -v "-sSQL Server;DSN=conquest;Description=bla;Server=.\SQLEXPRESS;Database=conquest;Trusted_Connection=Yes"
 Update -e command
@@ -764,7 +767,7 @@ uses
 {************************************************************************}
 
 const VERSION = '1.5.0h';
-const BUILDDATE = '20261213';
+const BUILDDATE = '20261219';
 const testmode = 0;
 
 {************************************************************************}
@@ -3417,6 +3420,7 @@ var f: TextFile;
     t: TTimeStamp;
     RemoteAE, RemoteIP, RemotePort, target: AnsiString;
     inmainsection: boolean;
+    c: ansichar;
 begin
   // auto-generated prefix for UIDs
   if UIDPrefix='' then
@@ -3933,7 +3937,11 @@ begin
 
     for i:=low(opnames) to high(opnames) do
     begin
-      if Copy(s, 0, length('AllowedIPs'+opnames[i])) = LowerCase('AllowedIPs'+opnames[i]) then
+      c := ';';
+      if length(s) > length('AllowedIPs'+opnames[i])+1 then
+        c := AnsiChar(s[length('AllowedIPs'+opnames[i])+1]);
+      if (Copy(s, 0, length('AllowedIPs'+opnames[i])) = LowerCase('AllowedIPs'+opnames[i])) and
+          ((c=' ') or (c=#9) or (c='=')) then
       begin
         AllowedIPs[i] := GetData(sorg);
       end;
@@ -3941,7 +3949,11 @@ begin
 
     for i:=low(opnames) to high(opnames) do
     begin
-      if Copy(s, 0, length('DeniedIPs'+opnames[i])) = LowerCase('DeniedIPs'+opnames[i]) then
+      c := ';';
+      if length(s) > length('DeniedIPs'+opnames[i])+1 then
+        c := AnsiChar(s[length('DeniedIPs'+opnames[i])+1]);
+      if (Copy(s, 0, length('DeniedIPs'+opnames[i])) = LowerCase('DeniedIPs'+opnames[i])) and
+          ((c=' ') or (c=#9) or (c='=')) then
       begin
         DeniedIPs[i] := GetData(sorg);
       end;
@@ -7580,7 +7592,7 @@ begin
   if (Sender as TCheckBox).Checked then
     ServerTask('', 'luastart:require([[ladle]])()')
   else
-    ServerTask('', 'luastart:dofile(Global.Basedir..[[lua/quitladle.lua]])');
+    ServerTask('', 'lua:dofile(Global.Basedir..[[lua/quitladle.lua]])');
 end;
 
 procedure TForm1.AppCLick(sender: TObject);
@@ -7685,49 +7697,50 @@ begin
   // duplicate serious server problems in conquestdicomserver.log
   if Pos('***', s) > 0 then WriteLog(s);
 
-  i := Pos('$ RESTART', s);
-  if i>0 then
-  begin
-    WriteLog('$ RESTART');
-    KillAndRestartTheServerClick(nil);
-  end;
-
-  i := Pos('$ DGATE', s);
-  if i>0 then
-  begin
-    WriteLog('$ DGATE  : ' + copy(s, i+7, 250));
-    RunDgate('-u'+ServerStatusSocket.Port + copy(s, i+7, 250), false);
-  end;
-
-  i := Pos('$ RELOADACRNEMA $', s);
-  if i>0 then
-  begin
-    RestoreListButtonClick(RestoreListButton);
-  end;
-
-  i := Pos('$ RELOADSETTINGS $', s);
-  if i>0 then
-  begin
-    RestoreconfigButtonClick(RestoreconfigButton);
-  end;
-
-  i := Pos('$ QUITGUI $', s);
-  if i>0 then
-  begin
-    WriteLog('$ QUITGUI $');
-
-    // kill the threaded process if it is running
-    if ThreadedProcess<>0 then
-    begin
-      TerminateProcess(ThreadedProcess, 0);
-      CloseHandle(ThreadedProcess);
-    end;
-
-    FlushButtonClick(self);
-    WriteLog('closing the server');
-
-    Application.Terminate;
-  end;
+// No longer allow these special operations (mmd U33)
+//  i := Pos('$ RESTART', s);
+//  if i>0 then
+//  begin
+//    WriteLog('$ RESTART');
+//    KillAndRestartTheServerClick(nil);
+//  end;
+//
+//  i := Pos('$ DGATE', s);
+//  if i>0 then
+//  begin
+//    WriteLog('$ DGATE  : ' + copy(s, i+7, 250));
+//    RunDgate('-u'+ServerStatusSocket.Port + copy(s, i+7, 250), false);
+//  end;
+//
+//  i := Pos('$ RELOADACRNEMA $', s);
+//  if i>0 then
+//  begin
+//    RestoreListButtonClick(RestoreListButton);
+//  end;
+//
+//  i := Pos('$ RELOADSETTINGS $', s);
+//  if i>0 then
+//  begin
+//    RestoreconfigButtonClick(RestoreconfigButton);
+//  end;
+//
+//  i := Pos('$ QUITGUI $', s);
+//  if i>0 then
+//  begin
+//    WriteLog('$ QUITGUI $');
+//
+//    // kill the threaded process if it is running
+//    if ThreadedProcess<>0 then
+//    begin
+//      TerminateProcess(ThreadedProcess, 0);
+//      CloseHandle(ThreadedProcess);
+//    end;
+//
+//    FlushButtonClick(self);
+//    WriteLog('closing the server');
+//
+//    Application.Terminate;
+//  end;
 
   if CheckBoxViewIncoming.Checked then
   begin

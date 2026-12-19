@@ -28,7 +28,7 @@ object Form1: TForm1
     Top = 0
     Width = 818
     Height = 554
-    ActivePage = TabSheet9
+    ActivePage = TabSheet6
     Align = alClient
     ParentShowHint = False
     ShowHint = False

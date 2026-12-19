@@ -51,6 +51,8 @@
 -- mvh 20260826 Fix in dgatecgi passing of client to get remote_addr
 -- mvh 20260902 Export checkaccess
 -- mvh 20260907 fix remote_addr (fix from Divinus)
+-- mvh 20261219 Do not log gpps requests
+-- mvh 20261219 Protect against incomplete requests and .. in filenames (mmd U17)
 
 -----------------------------------------------------
 
@@ -239,13 +241,16 @@ function ladleutil.parseRequest(request)
 		--ladleutil.trace("Suspicious request:")
 		--ladleutil.trace(request)
 		--ladleutil.trace("=======================================================")
-		ladleutil.trace("Newlines (\\r\\n) not found in request: "..string.sub(request, 1, 80))
-
+		ladleutil.trace("Invalid request: "..string.sub(request_text, 1, 80))
 		return {}
 	end
 
 	repeat
 		local a,b = request_text:find("\r*\n")
+		if not a or not b then
+			ladleutil.trace("Invalid request: "..string.sub(request_text, 1, 80))
+			return {}
+		end
 		line = request_text:sub(0,a-1)
 		request_text = request_text:sub(b+1)
 	until line:len() > 0
@@ -254,16 +259,29 @@ function ladleutil.parseRequest(request)
 
 	while request_text:len() > 0 do
 		local a,b = request_text:find("\r*\n")
+		if not a or not b then
+			ladleutil.trace("Invalid request: "..string.sub(request_text, 1, 80))
+			return {}
+		end
 		local line = request_text:sub(0,a-1)
 		request_text = request_text:sub(b+1)
 
 		if line:len()>0
 		then
 			local key, value = line:match("^([^:]*): +(.+)$")
+			if not key then
+				ladleutil.trace("missing key in: "..string.sub(request_text, 1, 80))
+				return {}
+			end
 			request_table[key] = value
 		end
 	end
 
+	if not request_table["url"] then
+		ladleutil.trace("no url in: "..string.sub(request_text, 1, 80))
+		return {}
+	end
+	
 	query_string = (request_table["url"]):match("^/[^?]*%??(.*)$") or ""
 	uri = (request_table["url"]):match("^/([^?]*)%??.*$") or ""
 
@@ -278,13 +296,13 @@ end
 function ladleutil.prepMain(request, client)
         -- simplistic multipart data parser, assumes one filename and must be the last parameter
 	if request.method=='POST' or request.method=='PUT' then
-		boundary = string.match(request["Content-Type"], '.+boundary=(.+)$')
+		boundary = string.match(request["Content-Type"] or '', '.+boundary=(.+)$')
 		local len = request["Content-Length"]
-		local data, err, partial = client:receive(len)
+		local data, err, partial = client:receive(len or 0)
 		local line = ''
 		for i=1, 100 do
 			line, data = string.match(data, "(.-)\r\n(.+)")
-			if not line then
+			if not line or not data then
 			        break
 			end
 			if string.find(line, 'filename=') then 
@@ -327,6 +345,13 @@ generic = {}
 
 function generic.handler(request, client, config)
 	local file, mimetype, flags = ladleutil.getRequestedFileInfo(request)
+	
+	if string.match(file, '%.%.') then
+		ladleutil.trace(("generic: %s not allowed"):format(file))
+		client:send("HTTP/1.1 500 Internal Server Error\r\nServer: Ladle\r\n")
+		client:send("Content-Type: text/plain\r\n\r\n")
+		ladleutil.err("Not allowed!", client)
+	end
 
 	local served = io.open(config["webroot"] .. file, flags)
 	if served ~= nil then
@@ -404,6 +429,13 @@ end
 function luascript.handleIt(filename, Env)
 	local uri = filename:match("[^/]+$")
 	-- ladleutil.trace(("luascript: handleIt(%s)" ):format(uri, filename))
+	if string.match(filename, '%.%.') then -- mmd U17
+		ladleutil.trace(("luascript: invalid file request %s"):format(filename))
+		return nil, "HTTP/1.1 500 Internal Server Error\r\nServer: Ladle\r\n" ..
+					"Content-Type: text/plain\r\n\r\n" ..
+					"500 Internal Server Error\r\n"
+	end
+
 	local file_l = io.open(filename, "r")
 	if not file_l
 	then
@@ -587,7 +619,7 @@ function dgatecgi.handler(request, client, config)
     if b=='studyviewer' then return 'wadostudyviewer' end
     if b=='TCPPort' then return servercommand('lua:return Global.TCPPort') end
     if b=='WebServerFor' then return '127.0.0.1' end
-    print('unhandled gpps request, returning default', a, b)
+    -- print('unhandled gpps request, returning default', a, b)
     return c
   end
   Env.HTML = 

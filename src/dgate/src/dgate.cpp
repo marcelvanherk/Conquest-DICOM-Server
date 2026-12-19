@@ -1306,7 +1306,8 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261218	mvh	Script passed to move/get under ca_script(mmd U1) protects queue entry lenghts (U2) 
 			protect data (U32 U35), parsing of WADO bridge (U37); remove DEAD (U38)
 			Move the special operations 0x2bad and 0xfbad after ca_store checks (mmd U11)
-20261218	mvh	---- RELEASE 1.5.0h
+20261219	mvh	Improve security of PrinterSupport (mmd U10)
+20261219	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
 */
@@ -20937,7 +20938,8 @@ EPRSP	EventReportPrinterResponse;
 				delete DDO;
 				if (DebugLevel>=3) NonDestructiveDumpDICOMObject(PrintData[0]);
 				rc = GetPrinterResponse.Write(PDU, DCO, &aPrinter, 0, PrintData[0]);
-				free(PrintData[0]);
+				delete PrintData[0]; // mmd U10
+				PrintData[0]=NULL;   // mmd U10
 				return rc;
 				}
 
@@ -20996,6 +20998,7 @@ EPRSP	EventReportPrinterResponse;
 				CreateBasicFilmSession++;
 				BOOL r = CreateBasicFilmSessionResponse.Write(PDU, DCO, &Uid, 0, DDO);
 				delete DDO;
+				PrintData[1] = NULL; // mmd U10
 				return r;
 				}
 			if (DeleteBasicFilmSessionRequest.Read(DCO, PDU))
@@ -21039,6 +21042,7 @@ EPRSP	EventReportPrinterResponse;
 				}
 				SetBasicFilmSession++;
 				delete DDO;
+				PrintData[1] = NULL; // mmd U10
 				return SetBasicFilmSessionResponse.Write(PDU, DCO, NULL, 0, NULL);
 				}
 			}
@@ -21087,7 +21091,8 @@ EPRSP	EventReportPrinterResponse;
 				for (i=0; i<n; i++)
 					{
 					char *uid2 = (char *)malloc(65);
-					strcpy(uid2, uid);
+					strncpy(uid2, uid, 65); // mmd U10
+					uid2[64]=0;
 					if (uid2[50]=='.') uid2[50]=0;	// make space for pcount, row/col info
                                         else               uid2[51]=0;
 					sprintf(uid2 + strlen(uid2), ".%d.%d.%d.%d", pcount%1000, rows, cols, i);
@@ -21115,6 +21120,7 @@ EPRSP	EventReportPrinterResponse;
 				if (DebugLevel>=3) NonDestructiveDumpDICOMObject(DDO);
 				BOOL r = CreateBasicFilmBoxResponse.Write(PDU, DCO, &Uid, 0, DDO);
 				delete DDO;
+				PrintData[2] = NULL; // mmd U10
 				return r;
 				}
 
@@ -21144,6 +21150,8 @@ EPRSP	EventReportPrinterResponse;
 				}
 				SetBasicFilmBox++;
 				delete DDO;
+				PrintData[2] = NULL; // mmd U10
+
 				return SetBasicFilmBoxResponse.Write(PDU, DCO, NULL, 0, NULL);
 				}
 
@@ -21179,7 +21187,10 @@ EPRSP	EventReportPrinterResponse;
 					i = strlen(Filename);
 					Filename[i]   = PATHSEPCHAR;
 					Filename[i+1] = 0;
-					vr->GetString(Filename + strlen(Filename), sizeof(Filename)-strlen(Filename)-4);
+					char uidx[65];	// mmd U10
+					vr->GetString(uidx, 65);
+					if (strstr(uidx, "..")) strcpy(uidx, "invalid");
+					strcat(Filename, uidx);
 					strcat(Filename, ".dcm");
 					}
 
@@ -21224,7 +21235,10 @@ EPRSP	EventReportPrinterResponse;
 					i = strlen(Filename);
 					Filename[i]   = PATHSEPCHAR;
 					Filename[i+1] = 0;
-					vr->GetString(Filename + strlen(Filename), sizeof(Filename)-strlen(Filename)-4);
+					char uidx[65]; // mmd U10
+					vr->GetString(uidx, 65);
+					if (strstr(uidx, "..")) strcpy(uidx, "invalid");
+					strcat(Filename, uidx);
 					strcat(Filename, ".dcm");
 					}
 
@@ -24844,6 +24858,8 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 	char			OrgMoveAE[17], OwnAE[17];
 	char 			blank[] = "";
 	BOOL			allowscript = FALSE;
+	
+	memset((void *)PrintData, 0, sizeof(PrintData)); // mmd U10
 
 #ifdef __GNUC__ //Warnings
 	vrsilent = NULL;

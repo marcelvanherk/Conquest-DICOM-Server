@@ -3,6 +3,7 @@
 // mvh 20260904: checkaccess is run remotely
 // mvh 20260909: script access control also blocks any scripts passed to commands
 // mvh 20261104: escapeshellarg for Linux; wado access controls DicomWeb read (Marek Figielski, vanilla pl)
+// mvh 20261218: Also check $_POST['script'] for checkaccess('script') (mmd U15)
 
     require_once 'Router.php';
     include 'config.php';
@@ -226,6 +227,7 @@ EOD;
        include 'qido.php';
        $script = CGI('script', '');
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        zip($st,$se,$sop,$script);
     });
 
@@ -235,6 +237,7 @@ EOD;
        include 'qido.php';
        $script = CGI('script', '');
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        zip($st,$se,'',$script);
     });
 
@@ -244,6 +247,7 @@ EOD;
        include 'qido.php';
        $script = CGI('script', '');
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        zip($st,'','',$script);
     });
     
@@ -253,6 +257,7 @@ EOD;
        include 'qido.php';
        $script = CGI('script', '');
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        $target = CGI('target', '');
        move(null,$target,$st,$se,$sop,$script);
     });
@@ -263,6 +268,7 @@ EOD;
        include 'qido.php';
        $script = CGI('script', '');
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        $target = CGI('target', '');
        move(null,$target,$st,$se,'',$script);
     });
@@ -273,6 +279,7 @@ EOD;
        include 'qido.php';
        $script = CGI('script', '');
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        $target = CGI('target', '');
        move(null,$target,$st,'','',$script);
     });
@@ -296,7 +303,9 @@ EOD;
        if (!checkaccess('store')) return false;
        include 'posters.php';
        $script = CGI('script', '');
+       
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        attachfile($script);
     });
 
@@ -306,6 +315,7 @@ EOD;
        include 'posters.php';
        $script = CGI('script', '');
        if ($script!='') if (!checkaccess('script')) return false;
+       if (!empty($_POST['script'])) if (!checkaccess('script')) return false; // mmd U15
        attachdicomfile($script);
     });
 

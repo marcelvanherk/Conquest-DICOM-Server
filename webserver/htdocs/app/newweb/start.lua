@@ -55,6 +55,7 @@
 -- mvh 20260904: checkaccess is run remotely
 -- mvh 20260909: Block comma's in parameters to avoid escaping into other command parts; give uploadfile script access
 -- 20261026 mvh Reject call to dbquery with ; in arguments
+-- 20261218 mvh dicomquery and dicomqueryluaformat now require ca_script access (mmd U13)
 
 function rquote(str)
   if string.find(str, ']=]') then return 'INVALID' end
@@ -317,12 +318,14 @@ if CGI('parameter')=='dbquerysqldownload' then
 end  
 
 if CGI('parameter')=='dicomquery' then
+  if (not checkaccess('script', remote_addr)) then return false end	-- mmd U13
   HTML('Content-type: application/json\n\n')
   local r=remotequery(CGI('AE'),CGI('level'),CGI('query'),true)
   io.write(r)
   return
 end
 if CGI('parameter')=='dicomqueryluaformat' then
+  if (not checkaccess('script', remote_addr)) then return false end    -- mmd U13
   HTML('Content-type: application/text\n\n')
   local r=remotequery(CGI('AE'),CGI('level'),CGI('query'))
   io.write(r)

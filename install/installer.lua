@@ -33,6 +33,8 @@
 -- mvh 20260920 Added -y flag to update step
 -- mvh 20261009 Set MyACRNema in webserver/dicom.ini and in config.php; required when filtering on AE
 --              Added samples for AllowedIPs and AllowOnlyMapped configuration
+-- mvh 20261220 Added -mN -iN and -ar/w/s/d flags to set MagDevices, ImportConverters and trusted access
+--              Added examples and change --recompile into -e (was -r is regen)
 
 --[[Note: auto installs packages; for Rocky Linux must do manual package install first:
 # assumes using built-in lua5.1/luasocket and built-in webserver
@@ -179,34 +181,65 @@ local port = 0
 local myconf = {}
 local yflag=false
 local rflag=''
+local mags = {}
+local imports = {}
+local sec = {}
+local access = {}
+--local user = ''
 
 for k, v in ipairs(arg) do 
   if v=='-v' or v=='--verbose' then verbose=true end
-  if v=='-d' or v=='--database' then database = arg[k+1] or 'sqlite' end
-  if v=='-r' or v=='--recompile' then recompile=true end
   if v=='-c' or v=='--configure' then reconfigure=true end
+  if v=='-d' or v=='--database' then database = arg[k+1] or 'sqlite' end
+  if v=='-e' or v=='--recompile' then recompile=true end
   if v=='-l' or v=='--luabuiltin' then luabuiltin=true end
-  if v=='-w' or v=='--webbuiltin' then webbuiltin=tonumber(arg[k+1]) or 8086 end
   if v=='-p' or v=='--port' then serverport=arg[k+1] or '5678' end
-  if v=='-s' or v=='--servername' then servername=arg[k+1] or 'CONQUESTSRV1' end
   if v=='-r' or v=='--regen' then rflag=arg[k+1] or '' end
-  if v=='-z' or v=='--sudopw' then sudopw=arg[k+1] or '' end
+  if v=='-s' or v=='--servername' then servername=arg[k+1] or 'CONQUESTSRV1' end
+  --if v=='-u' or v=='--user' then user=arg[k+1] or '' end
+  if v=='-w' or v=='--webbuiltin' then webbuiltin=tonumber(arg[k+1]) or 8086 end
   if v=='-y' or v=='--yes' then yflag=true end
+  if v=='-z' or v=='--sudopw' then sudopw=arg[k+1] or '' end
+  if v=='-m0' or v=='--magdevice0' then mags[1]=arg[k+1] or '' end
+  if v=='-m1' or v=='--magdevice1' then mags[2]=arg[k+1] or '' end
+  if v=='-m2' or v=='--magdevice2' then mags[3]=arg[k+1] or '' end
+  if v=='-i0' or v=='--importconverter0' then imports[1]=arg[k+1] or '' end
+  if v=='-i1' or v=='--importconverter1' then imports[2]=arg[k+1] or '' end
+  if v=='-i2' or v=='--importconverter2' then imports[3]=arg[k+1] or '' end
+  if v=='-ar' or v=='--accessread' then access[1]=arg[k+1] or '' end
+  if v=='-aw' or v=='--accesswrite' then access[2]=arg[k+1] or '' end
+  if v=='-as' or v=='--accessscript' then access[3]=arg[k+1] or '' end
+  if v=='-ad' or v=='--accessDICOM' then access[4]=arg[k+1] or '' end
   if v=='-h' or v=='--help' then 
-    print('installer program for Conquest DICOM server on Linux')
-    print('run as: lua5.1 installer.lua options')
+    print('installer program for Conquest DICOM server 1.5.0h on Linux')
+    print('run as: lua5.1 installer.lua options, other Lua versions ok')
     print('  options:')
     print('  -v --verbose')
-    print('  -d --database sqlite|mariadb|dbaseiii|pgsql|null')
-    print('  -r --recompile (needed when changing database)')
     print('  -c --configure (force reconfigure)')
+    print('  -d --database sqlite|mariadb|dbaseiii|pgsql|null')
+    print('  -e --recompile (needed when changing database)')
+    print('  -iN --importconverterN script (incoming data N=0..2)')
     print('  -l --luabuiltin (compile lua and socket into server)')
+    print('  -mN --magdeviceN path (storage paths N=0..2)')
     print('  -w --webbuiltin port (autostart ladle webserver on port)')
     print('  -p --port port (server port)')
-    print('  -s --servername name (server name)')
     print('  -r --regen y/n (force y/n dbase regen)')
+    print('  -s --servername name (server name)')
+    --print('  -u --user name (service user)')
     print('  -y --yes (say yes to most questions)')
     print('  -z --sudopw pw (password)')
+    print('  -ar --accessread access IPs (trusted IP address list using ,)')
+    print('  -aw --accesswrite access IPs (trusted IP address list using ,)')
+    print('  -as --accessscript access IPs (trusted IP address list using ,)')
+    print('  -ad --accessDICOM access IPs (trusted IP address list using ,)')
+    print('')
+    print('example standard server with built in webserver and Lua:')
+    print('lua installer.lua -w 8080 -p 5678 -s CONQUESTSRV1 -ar "*" -r y -y')
+    print('')
+    print('example read only server for data in /mnt/data:')
+    print('lua installer.lua -i0 reject -l -m1 /mnt/data -w 8080 -s MNTDATA -ar "*" -r y -y')
+    print('')
+    
     os.exit()
   end
 end
@@ -516,12 +549,92 @@ function create_server_dicomini(conf, server)
     wstart="poststartup = require('ladle')({port="..webbuiltin.."})"
     ladle = 'LadlePort                = '..webbuiltin
   end
+  
+  if mags[1]==nil then 
+    mags[1] = (conf.server or server)..[[/data]]..(conf.sep or sep)
+  end
+  local magstring='\n'
+  for k, v in ipairs(mags) do
+    magstring = magstring ..
+        [[MAGDevice]]..(k-1)..[[               = ]]..v..'\n'
+  end
+
+  local importstring=''
+  if #imports>0 then
+    importstring = '\n# Configuration of scripts to run on events\n'
+  end
+  for k, v in ipairs(imports) do
+      importstring = importstring ..
+         'ImportConverter'..(k-1)..'         = '..v..'\n'
+  end
+
+  local accessstring=''
+  if access[1] or access[2] or access[3] or access[4] then
+    accessstring = '\n# Configuration of access restrictions\n'
+  end
+  if access[1] then
+    accessstring = accessstring..[[
+AllowedIPsStatus         =  ]]..access[1]..[[
+
+AllowedIPsWado           =  ]]..access[1]..[[
+
+AllowedIPsZip            =  ]]..access[1]..[[
+
+]]
+  end
+  
+  if access[2] then
+    accessstring = accessstring..[[
+AllowedIPsChange         =  ]]..access[2]..[[
+
+AllowedIPsStore          =  ]]..access[2]..[[
+
+AllowedIPsStow           =  ]]..access[2]..[[
+
+]]
+  end
+
+  if access[3] then
+    accessstring = accessstring..[[
+AllowedIPsArchive        =  ]]..access[3]..[[
+
+AllowedIPsMove           =  ]]..access[3]..[[
+
+AllowedIPsRemote         =  ]]..access[3]..[[
+
+AllowedIPsScript         =  ]]..access[3]..[[
+
+AllowedIPsDelete         =  ]]..access[3]..[[
+
+]]
+  end
+  
+  if access[4] then
+    accessstring = accessstring..[[
+AllowedIPsCverification  =  ]]..access[4]..[[
+
+AllowedIPsCfind          =  ]]..access[4]..[[
+
+AllowedIPsCmove          =  ]]..access[4]..[[
+
+AllowedIPsCget           =  ]]..access[4]..[[
+
+AllowedIPsCstore         =  ]]..access[4]..[[
+
+AllowedIPsCmovedest      =  ]]..access[4]..[[
+
+AllowedIPsNprint         =  ]]..access[4]..[[
+
+AllowedIPsNcommit        =  ]]..access[4]..[[
+
+]]
+  end
 
   if not fileexists(server..'/dicom.ini') or reconfigure then
     create_server_file(server..'/dicom.ini', [[
 # This file contains configuration information for the DICOM server
 # Do not edit unless you know what you are doing
-# Autogenerated for 1.5.0c
+# Autogenerated for 1.5.0h
 
 [sscscp]
 MicroPACS                = sscscp
@@ -581,23 +694,28 @@ DebugLevel               = 0
 
 # Configuration of disk(s) to store images
 MAGDeviceFullThreshHold  = 30
-MAGDevices               = 1
-MAGDevice0               = ]]..(conf.server or server)..[[/data]]..(conf.sep or sep)..[[
+MAGDevices               = ]]..math.max(#mags, 1)..[[
+]]..magstring..[[
+
+]]..importstring..[[
 
 # Configure IP based access control (first processes DeniedIPs than AllowedIPs)
 # default 127.0.0.1 only: Archive,Change,Move,Remote,Script,Status,Store,Wado,Zip,Stow,Delete
-# default all allowed: Cverification,Cfind,Cmove,Cget,Cstore,Cmovedest
-# Use entry map to list all non-wildcard IP addressed in acrnema.map
-#AllowedIPsStore = 192.168.0.*
-#AllowedIPsMove = 192.168.0.*
-#AllowedIPsZip = 192.168.0.*
-#AllowedIPsChange = 192.168.0.*
-#AllowedIPsCStore = 192.168.0.*
-#AllowedIPsCFind = map
+# default all allowed: Cverification,Cfind,Cmove,Cget,Cstore,Cmovedest,Nprint,Ncommit
+# Use entry 'map' to list all non-wildcard IP addressed in acrnema.map
+#AllowedIPsStore         = 192.168.0.*
+#AllowedIPsMove          = 192.168.0.*
+#AllowedIPsZip           = 192.168.0.*
+#AllowedIPsChange        = 192.168.0.*
+#AllowedIPsCStore        = 192.168.0.*,map
+#AllowedIPsCFind         = map
+
+]]..accessstring..[[
 
 # Configure AE-name based access control; if set only items in acrnema.map can access the system
-AllowOnlyMappedLocalAE = 0
-AllowOnlyMappedRemoteAE = 0
+AllowOnlyMappedLocalAE   = 0
+AllowOnlyMappedRemoteAE  = 0
+CheckIPOfRemoteAE        = 0
 
 [lua]
 ]]..wstart..[[

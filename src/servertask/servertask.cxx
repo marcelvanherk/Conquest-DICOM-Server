@@ -8,6 +8,7 @@
 // mvh 20230607; Fix that any --d command did dolua:
 // mvh 20230619; Fix in above fix
 // mvh 20261201: Added configutable timeout
+// mvh 20261220: Now compiles for Linux
 
 #include "dicom.hpp"
 
@@ -16,6 +17,8 @@ extern "C" {
 #include <lauxlib.h>
 #include <lualib.h>
 }
+
+int timeout=300;
 
 #ifndef UNIX
 #	include <io.h>
@@ -58,7 +61,6 @@ BOOL	EPDU_Service	::	AddTransferSyntaxs(PresentationContext &PresContext)
 	}
 
 RTC	VRType(TRUE);					// VR translation table
-int timeout=300;
 	
 int WINAPI DcmEcho(	char* pszLocalAE,
 			char* pszRemoteAE,

@@ -730,7 +730,8 @@ When            Who     What
 20261218        mvh     No longer allow special operations like $ QUITGUI; affects web installer (mmd U33)
 20261219        mvh     Reading AllowedIPs/DeniedIPs check space after name to avoid confusion (mmd U4)
 20261219        mvh     Stop ladle with a lua: call to avoid keeping running
-20261219        mvh     1.5.0h version
+20261220        mvh     Provide some warnings for too broad access control in access control page (mmd U3)
+20261220        mvh     1.5.0h version
 
 Todo for odbc: dgate64 -v "-sSQL Server;DSN=conquest;Description=bla;Server=.\SQLEXPRESS;Database=conquest;Trusted_Connection=Yes"
 Update -e command
@@ -767,7 +768,7 @@ uses
 {************************************************************************}
 
 const VERSION = '1.5.0h';
-const BUILDDATE = '20261219';
+const BUILDDATE = '20261220';
 const testmode = 0;
 
 {************************************************************************}
@@ -9665,6 +9666,8 @@ begin
      ',,,,'+GuiToServerFilename(SaveDialog1.Filename)+',compression UN]]');
 end;
 
+var OrgAccessComment: string;
+
 procedure TForm1.StringGrid1SetEditText(Sender: TObject; ACol, ARow: Integer;
   const Value: string);
 begin
@@ -9672,6 +9675,34 @@ begin
     DeniedIPs[ARow-1] := Value;
   if ACol=2 then
     AllowedIPs[ARow-1] := Value;
+
+  // provide some warnings for very broad access
+  if OrgAccessComment='' then
+    OrgAccessComment := Comments.Caption;
+
+  if (ARow=1) and (ACol=2) then
+  begin
+    if AllowedIPS[ARow-1]='*' then
+       Comments.Caption := 'This will allow all machines full remote control - are you sure?'
+    else
+      Comments.Caption := OrgAccessComment;
+  end;
+
+  if (ARow=6) and (ACol=2) then
+  begin
+    if AllowedIPS[Arow-1]='*' then
+       Comments.Caption := 'This will allow all machines remote scripting  - are you sure?'
+    else
+      Comments.Caption := OrgAccessComment;
+  end;
+
+  if (ARow=12) and (ACol=2) then
+  begin
+    if AllowedIPS[Arow-1]='*' then
+       Comments.Caption := 'This will all remote machines to delete items  - are you sure?'
+    else
+      Comments.Caption := OrgAccessComment;
+  end;
 end;
 
 procedure TForm1.Study1Click(Sender: TObject);

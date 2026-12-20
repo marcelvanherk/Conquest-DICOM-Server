@@ -1307,7 +1307,8 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 			protect data (U32 U35), parsing of WADO bridge (U37); remove DEAD (U38)
 			Move the special operations 0x2bad and 0xfbad after ca_store checks (mmd U11)
 20261219	mvh	Improve security of PrinterSupport (mmd U10)
-20261219	mvh	---- RELEASE 1.5.0h
+20261220	mvh	Improve security of Wado (mmd U14)
+20261220	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
 */
@@ -24378,7 +24379,7 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 				}
 			if (strcmp(r4, "yes")==0)
 				CallImportConverterN(NULL, pDDO, -1, NULL, NULL, NULL, NULL, &PDU, NULL, "lua/anonymize_script.lua");
-			else if (strlen(r4)>0)
+			else if (strlen(r4)>0 && strchr(r4, ';')==NULL) // mmd U14
 				{ 
 				char comm[512];
 				sprintf(comm, "lua/anonymize_script.lua(%s)", r4);

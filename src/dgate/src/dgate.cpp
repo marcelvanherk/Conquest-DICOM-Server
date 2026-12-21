@@ -1308,7 +1308,10 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 			Move the special operations 0x2bad and 0xfbad after ca_store checks (mmd U11)
 20261219	mvh	Improve security of PrinterSupport (mmd U10)
 20261220	mvh	Improve security of Wado (mmd U14)
-20261220	mvh	---- RELEASE 1.5.0h
+20261221	mvh	Further improve security of 7za call (mmd U19)
+20261221	mvh	Add %# as escaped ", avoid ; escape " and avoid buffer
+			overflow in luaSeqnewindex and luaGlobalNewIndex (mmd U18)
+20261221	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
 */
@@ -4073,7 +4076,13 @@ dTestDICOM(char *Path)
 	return (buffer[128]=='D' && buffer[129]=='I' && buffer[130]=='C' && buffer[131]=='M')?1:0;
 	}
 
-
+// characters that must not occur in a name passed to 7za inside "..." (shell on Linux, CreateProcess on Windows)
+#ifdef WIN32
+#define SAFE7ZA_BADCHARS "\""
+#else
+#define SAFE7ZA_BADCHARS "\"$`\\\n"
+#endif
+	
 // Add image file to server (also copies file!); optional changes patient ID before entering file
 BOOL
 AddImageFile(char *filename, char *NewPatid, ExtendedPDU_Service *PDU, Database	*PDB)
@@ -4188,7 +4197,11 @@ AddImageFile(char *filename, char *NewPatid, ExtendedPDU_Service *PDU, Database	
 
 	char *p = strrchr(filename, '.');
 	char *q = p?(char *)strstr(".gz.GZ.zip.ZIP.tar.TAR.7z.7Z.", p):NULL;
-	char *s = strchr(filename, '"');
+
+ 	// 7za is run through a shell (non-WIN32): refuse names with shell metacharacters	// mmd U19
+	// char *s = strchr(filename, '"');
+ 	char *s = (char *)strpbrk(filename, SAFE7ZA_BADCHARS);
+
 	int L=p?strlen(p):0;
 
 	// compressed file support using 7za.exe
@@ -4564,7 +4577,9 @@ BOOL AttachFile(char *filename, char *script, char *rFilename, ExtendedPDU_Servi
 	p = strrchr(filename, '.');
 	char *q = p?(char *)strstr(".gz.GZ.zip.ZIP.tar.TAR.7z.7Z.", p):NULL;
 	int L=p?strlen(p):0;
-	char *s = strchr(filename, '"');
+	
+	// char *s = strchr(filename, '"');
+ 	char *s = (char *)strpbrk(filename, SAFE7ZA_BADCHARS);		// mmd U19
 
 	if (p && q && q[L]=='.' && s==NULL)
 		{ 
@@ -5810,6 +5825,8 @@ BOOL CallExportConverterN(char *pszFileName, int N, char *pszModality, char *psz
                         break;
               case '%': strcat(line, "%");		// %%=%
                         break;
+              case '#': strcat(line, "\"");		// %#="
+			break;
               case '^': strcat(line, "^");		// %^=^
                         break;
               case '~': strcat(line, "~");		// %~=~
@@ -8970,7 +8987,9 @@ static char uploadedfile[256];
     if (MyGetPrivateProfileString(RootConfig, "MicroPACS", RootConfig, szRootSC, 64, ConfigFile))
       MyGetPrivateProfileString(szRootSC, lua_tostring(L,2), "", Parameter, 512, ConfigFile);
     if (*Parameter)
-    { sprintf(script, "put_param:%s,%s", lua_tostring(L,2), lua_tostring(L,3));
+    { if (strchr(lua_tostring(L,2), ';')) return 0; // mmd U18
+      if (strchr(lua_tostring(L,3), ';')) return 0; // mmd U18
+      sprintf(script, "put_param:%s,%s", lua_tostring(L,2), lua_tostring(L,3));
       SendServerCommand("", script, 0, NULL);
       SendServerCommand("", "read_ini:", 0, NULL);
     }
@@ -9053,28 +9072,35 @@ static char uploadedfile[256];
 
     // write into Data.Storage
     if (O==sd->DDO && strcmp(lua_tostring(L,2), "Storage")==0)
-    { sprintf(script, "storage %s", lua_tostring(L,3));
+    { if (strchr(lua_tostring(L,3), ';')) return 0; // mmd U18
+      sprintf(script, "storage %s", lua_tostring(L,3));
       CallImportConverterN(NULL, O, -2, sd->pszModality, sd->pszStationName, sd->pszSop, sd->patid, sd->PDU, sd->Storage, script);
     }
     // write into Data.Item, Data.Sequence.Item, or Data.Sequence[N].Item
     else if (O) 
-    { // write table: creates empty! sequence
+    { if (strchr(lua_tostring(L,2), ';')) return 0; // mmd U18
+
+      // write table: creates empty! sequence
       if (lua_istable(L, 3))
         sprintf(script, "set %s to \"\"", lua_tostring(L,2));
       // write nil: deletes item
       else if (lua_isnil(L, 3))
         sprintf(script, "set %s to nil", lua_tostring(L,2));
-       // write string: creates item
+      // write string: creates item
       else
       { // sprintf(script, "set %s to \"%s\"", lua_tostring(L,2), lua_tostring(L,3));
         char temp[1024];
         int i,j;
         strcpy(temp, lua_tostring(L,3));
 	sprintf(script, "set %s to \"", lua_tostring(L,2));
-	for (i=0, j=strlen(script); i<strlen(temp); i++)
+	for (i=0, j=strlen(script); i<strlen(temp) && j<sizeof(script)-4; i++)  // mmd U18
 	{ if (temp[i]=='%')
 	  { script[j++] = '%';
 	    script[j++] = '%';
+	  }
+	  else if (temp[i]=='"')	// mmd U18
+	  { script[j++] = '%';
+	    script[j++] = '#';
 	  }
 	  else
 	    script[j++] = temp[i];
@@ -10066,6 +10092,8 @@ int CallImportConverterN(DICOMCommandObject *DCO, DICOMDataObject *DDO, int N, c
           case 't': strcat(line, "\t");		// %t=tab
                     break;
           case '%': strcat(line, "%");		// %%=%
+                    break;
+          case '#': strcat(line, "\"");	// %#="
                     break;
           case '^': strcat(line, "^");		// %^=^
                     break;
@@ -25147,7 +25175,6 @@ BOOL StorageApp	::	ServerChild (int theArg, unsigned int ConnectedIP )
 
 		/* check for NKI specific command vr: apply script during move/get mmd U1 */
 		vr = DCO.GetVR(0x9999, 0x0900);
-		//////// if (!vr) vr = DDO.GetVR(0x9999, 0x0900);
 		if (vr)
 			{
 			if (!checkaccess(ca_script, ConnectedIP))

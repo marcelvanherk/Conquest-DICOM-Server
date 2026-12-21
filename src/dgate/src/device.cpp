@@ -117,6 +117,7 @@ Spectra0018 Thu, 6 Mar 2014 15:43:54 -0300: Fix mismatched new/delete in device.
 20240922	mvh	Allow xxThreshHold and xxThreshold (3 times)
 20260215	mvh	Fix parsing of tm_mon in MakeListOfSeriesOnDevice; affects selection of series by age
 20260907	mvh	Pass lenghts to DICOM2SQL functions and MakeSafe functions
+20261221	mvh	Use length in MakeSafeString (mmd U32)
 */
 
 #ifndef UNUSED_ARGUMENT
@@ -1576,6 +1577,11 @@ BOOL MakeSafeString (const char *in, char *string, Database *db, int len)
 	MakeSafeString(&vr, s, db, sizeof(s));
 	vr.Data = NULL;
 	vr.Length = 0;
+	
+	if (strlen(s)>len-5) // mmd U32
+	{ strcpy(string, "TOOLONG");
+	  return FALSE;	
+	}
 
 	if (s[0]=='?') sprintf(string, "LIKE %s", s+1);
 	else           sprintf(string, "= %s", s);

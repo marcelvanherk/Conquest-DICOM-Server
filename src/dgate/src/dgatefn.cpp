@@ -80,6 +80,7 @@
 20261013	mvh	%sopuid was trunctated due to typo
 20261218	mvh	Cleanup UIDS, StudyDate, Called and Calling before making filenames (mmd U9)
 20261218	mvh	Catch invalid UID (mmd U21)
+20161221	mvh	Catch UID with .. as well, and avoid buffer underflow in Cleanup (mmd U9)
 */
 
 #ifndef	WHEDGE
@@ -203,11 +204,15 @@ static void Cleanup(char *name, BOOL uid)
 			}
 		}
 
-	while(Name[strlen(name)-1]=='_')
-		Name[strlen(name)-1] = '\0';
+	if (strlen(name))
+		while(Name[strlen(name)-1]=='_')
+			Name[strlen(name)-1] = '\0';
 
 	if(!strlen(name))
 		strcpy(name, "unknown");
+
+	if(strstr(name, ".."))		// mmd U9
+		strcpy(name, "invalid");
 	}
 
 #define __SearchDICOMObject

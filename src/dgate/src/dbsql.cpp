@@ -255,6 +255,7 @@ Spectra0015: Thu, 6 Mar 2014 15:34:35 -0300: Fix mismatched new/delete in dbsql.
 20261215	mmd	Log SQL of SetPatientIDStudy as text, not as format
 20261217	mvh	Catch SQL injection through modality and patient ID (mmd U5)
 20261218	mvh	Protect data (mmd U41 U8)
+20261221	mvh	Fix in U8 and protect series as well (mmd U8)
 */
 
 #define NCACHE 256
@@ -2974,7 +2975,7 @@ GetFileName(VR	*SOPInstance, char	*filename, char	*device, Database &ConnectedDB
 				strncpy(newuid, study, 128);
 				newuid[127]=0;
 				DICOM2SQLValue(newuid, sizeof(newuid)); // 20110105
-				sprintf(s+strlen(s), " AND StudyInsta = '%s'", newuid);
+				sprintf(s+strlen(s), " AND StudyInsta = %s", newuid);
 				break;
 				}
 			Index++;
@@ -2983,7 +2984,13 @@ GetFileName(VR	*SOPInstance, char	*filename, char	*device, Database &ConnectedDB
 
 	if (series)
 	  if (series[0])
-	    sprintf(s+strlen(s), " AND SeriesInst = '%s'", series);
+	  	{	
+		char newuid[128];		// mmd U8
+		strncpy(newuid, series, 128);
+		newuid[127]=0;
+		DICOM2SQLValue(newuid, sizeof(newuid));
+		sprintf(s+strlen(s), " AND SeriesInst = %s", newuid);
+		}
 
 	EnterCriticalSection(&ConnectedDB.m_Critical);
 	if(!ConnectedDB.Query(ImageTableName, "ObjectFile, DeviceName", s, NULL))

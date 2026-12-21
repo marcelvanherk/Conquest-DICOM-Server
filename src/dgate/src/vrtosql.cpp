@@ -87,6 +87,7 @@
 20260907	mvh	Pass lenghts to DICOM2SQL functions and MakeSafe functions
 20260907	mvh	Move SetString here (only used here) and changed interface to return size
 20261218	mvh	Make SQL injection impossible through 9999,0c00/1/2; SORT LIMIT OFFSET (mmd U6)
+20261221	mvh	Adjust MakeSafeString max length to L*4+20 and use len in MakeSafeString (mmd U32)
 */
 
 #ifndef	WHEDGE
@@ -127,7 +128,7 @@ int newSetString(VR *vr, char **s)
 	UINT32	*tuint32;
 	DBENTRY	*DBE;
 
-	if (vr) Max = 3 * vr->Length + 20; else Max = 255;	// mvh 20110105 must allow MakeSafeString in-place (!) ?E'[_]' ESCAPE '\'
+	if (vr) Max = 4 * vr->Length + 20; else Max = 255;	// mvh 20110105 must allow MakeSafeString in-place (!) ?E'[_]' ESCAPE '\', // mmd U32
 	if (Max < 255) Max = 255;
 	*s = new char[Max];
 
@@ -219,6 +220,9 @@ MakeSafeString (
 	UINT	Index;
 	BOOL	AddEscape = FALSE;
 	BOOL	UseLike = FALSE;
+	BOOL	Overflow = FALSE;
+	
+	if (len < 3) return FALSE; // mmd U32
 
 	newSetString(vr, &s);
 	//s = SetString(vr, NULL, 0);
@@ -249,6 +253,12 @@ MakeSafeString (
 		Index = 0;
 		while(Index < Length)
 			{
+			if ((int)(sout - (unsigned char *)string) + 4 + 15 > len)
+				{
+				Overflow = TRUE;
+				break;
+				}
+
 		  	if (UTF8ToDB && (*sin&128)) 
 				{ 
 				*sout++=0xc2+(*sin>0xbf);
@@ -453,6 +463,13 @@ MakeSafeString (
 			++Index;
 			}
 		}
+		
+	if (Overflow)	// mmd U32, make '' if string too long
+		{
+		sout = (unsigned char *)string;
+		AddEscape = FALSE;
+		(*sout++) = '\'';
+ 		}
 
         /* new code removes all trailing spaces (no check on begin: sout always start with ') */
         sout--;
@@ -468,8 +485,8 @@ MakeSafeString (
 	else if (AddEscape) strcpy((char *)sout-1, " ESCAPE '\\'");
 	// end redone these special characters: mvh 20110105
 
-	delete s;
-	return ( TRUE );
+	delete [] s;		// mmd U32
+	return ( !Overflow );	// mmd U32
 	}
 
 BOOL	DICOM2SQLQuery (
@@ -486,8 +503,8 @@ BOOL	DICOM2SQLQuery (
 		vr.Length = strlen(s);
 		vr.Group = 0;
 		vr.Element = 0;
-		s1 = (char *)malloc(vr.Length*3 + 20);	// must allow MakeSafeString in-place (!) ?E'[_]' ESCAPE '\'
-		MakeSafeString(&vr, s1, db, vr.Length*3 + 20);
+		s1 = (char *)malloc(vr.Length*4 + 20);	// must allow MakeSafeString in-place (!) ?E'[_]' ESCAPE '\' // mmd U32
+		MakeSafeString(&vr, s1, db, vr.Length*4 + 20);
 		if (strlen(s1)<len-1) strcpy(s, s1); else strcpy(s, "IGNOREDTOOLARGEVALUE");
 		free(s1);
 		vr.Data = NULL;

@@ -295,6 +295,7 @@
 20261212	mvh     Avoid overflow in nki decompressor RLE (Reported-by: Deus Rex research team <research@deusrex.ai>)
 20261218	mvh	Better data error handling (mmd U23 U25 U39), buffer potentially too small (mmd U24)
 20261218	mvh	allowscript passed to move/get (mmd U1)
+20261221	mvh	fix range checking in cropimage, check image validity in DcmConvertPixelData (mmd U26)
 */
 
 //#define bool BOOL
@@ -2733,7 +2734,7 @@ static bool CropImage(unsigned char* pSrc, unsigned char* pDest,
 
   if ((iStartX>=iSizeX-1) || (iEndX>=iSizeX-1) || (iStartX>=iEndX) || (iStartX < 0))
     return false;
-  if ((iStartY>=iSizeY-1) || (iEndX>=iSizeY-1) || (iStartX>=iEndY) || (iStartY < 0))
+  if ((iStartY>=iSizeY-1) || (iEndY>=iSizeY-1) || (iStartY>=iEndY) || (iStartY < 0)) // mmd U26
     return false;
 
   pSrc  = pSrc + (iStartY*iSizeX + iStartX) * iPixelSize;
@@ -2788,6 +2789,14 @@ int DcmConvertPixelData(DICOMDataObject*pDDO, bool bConvertToMono, bool	bCrop,
   if (!pVR)
   { return FALSE;
   }
+
+  // The header values come from the (untrusted) object: refuse nonsense before computing sizes // mmd U26
+  if ((iSizeX <= 0) || (iSizeY <= 0) || (iNbSamplesPerPixel <= 0) || (iNbSamplesPerPixel > 4) ||
+      (iBitsAllocated <= 0) || (iBitsAllocated > 32) || (iBitsAllocated & 7) ||
+      ((long long)iSizeX * (long long)iSizeY * (long long)iNbSamplesPerPixel * (long long)iBitsAllocated / (long long)8 > (long long)0x3fffffff))
+  { return FALSE;
+  }
+      
   iSrcSliceSize = iDestSliceSize = iSizeX * iSizeY * iNbSamplesPerPixel * iBitsAllocated / 8;
   if (bCrop)
     iDestSliceSize = (iEndX - iStartX + 1) * (iEndY - iStartY + 1) * iNbSamplesPerPixel * iBitsAllocated / 8;
@@ -2821,6 +2830,16 @@ int DcmConvertPixelData(DICOMDataObject*pDDO, bool bConvertToMono, bool	bCrop,
   if (pVR)
   { pVR->GetString(s, sizeof(s));
     iNbFrames = atoi(s);
+  }
+
+  if (iNbFrames < 1)
+  { return FALSE;
+  }
+
+  // The pixel data must really contain what the header says (CropImage/RgbToMono read this much) // mmd u26
+  pVR = pDDO->GetVR(0x7fe0,0x0010);		// PixelData
+  if (!pVR || (unsigned long long)pVR->Length < (unsigned long long)iNbFrames * (unsigned long long)iSrcSliceSize)
+  { return FALSE;
   }
 
   /* The main loop */

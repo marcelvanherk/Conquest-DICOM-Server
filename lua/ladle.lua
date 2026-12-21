@@ -53,6 +53,8 @@
 -- mvh 20260907 fix remote_addr (fix from Divinus)
 -- mvh 20261219 Do not log gpps requests
 -- mvh 20261219 Protect against incomplete requests and .. in filenames (mmd U17)
+-- mvh 20261221 Fixes in U17, also only allow mode=quit with ca_script (mmd U17)
+
 
 -----------------------------------------------------
 
@@ -346,11 +348,12 @@ generic = {}
 function generic.handler(request, client, config)
 	local file, mimetype, flags = ladleutil.getRequestedFileInfo(request)
 	
-	if string.match(file, '%.%.') then
+	if string.find(file, '..', 1 , true) then
 		ladleutil.trace(("generic: %s not allowed"):format(file))
-		client:send("HTTP/1.1 500 Internal Server Error\r\nServer: Ladle\r\n")
+		client:send("HTTP/1.1 403 Forbidden\r\nServer: Ladle\r\n")
 		client:send("Content-Type: text/plain\r\n\r\n")
-		ladleutil.err("Not allowed!", client)
+		ladleutil.err("403 Forbidden", client)
+		return		-- mmd U17
 	end
 
 	local served = io.open(config["webroot"] .. file, flags)
@@ -429,11 +432,15 @@ end
 function luascript.handleIt(filename, Env)
 	local uri = filename:match("[^/]+$")
 	-- ladleutil.trace(("luascript: handleIt(%s)" ):format(uri, filename))
-	if string.match(filename, '%.%.') then -- mmd U17
+
+	local rel = filename
+	local wr = Env.config and Env.config.webroot
+	if wr and wr ~= '' and filename:sub(1, #wr) == wr then rel = filename:sub(#wr+1) end
+	if string.find(rel, '..', 1, true) then
 		ladleutil.trace(("luascript: invalid file request %s"):format(filename))
-		return nil, "HTTP/1.1 500 Internal Server Error\r\nServer: Ladle\r\n" ..
+		return nil, "HTTP/1.1 403 Forbidden\r\nServer: Ladle\r\n" ..
 					"Content-Type: text/plain\r\n\r\n" ..
-					"500 Internal Server Error\r\n"
+					"403 Forbidden\r\n"
 	end
 
 	local file_l = io.open(filename, "r")
@@ -640,28 +647,37 @@ function dgatecgi.handler(request, client, config)
   Env.study2 = request.query.study
   Env.series2 = request.query.series
 
-  if request.query['mode']=='quit' then 
+  if request.query['mode']=='quit' and servercommand('checkaccess:script,'..client:getpeername())=='1' then -- mmd U17
     request.query['mode']=''
     error('quiting ladle server')
   end
-  request.uri = (request.query['mode'] or 'xxxx')..'.lua' 
-	if not ladleutil.fileExists(config.webroot .. folder .. request.uri) then
-	  request.uri = (request.query['requestType'] or 'xxxx')..'.lua' 
-	elseif not ladleutil.fileExists(config.webroot ..  folder .. request.uri)
-	then
-		-- TODO : link to ladle's generic err
-		ladleutil.trace(("luascript: %s not found"):format(config.webroot .. request.uri))
-		client:send("HTTP/1.1 404 Not Found\r\nServer: Ladle\r\n")
-		client:send("Content-Type: text/plain\r\n\r\n")
-		client:send("404 Not Found\r\n")
-		return
-	end
+  request.uri = (request.query['mode'] or request.query['requestType'] or 'xxxx')..'.lua' 
+  
+  if string.find(folder..request.uri, '..', 1, true) 	-- mmd U17
+  then
+	-- TODO : link to ladle's generic err
+	ladleutil.trace(("luascript: invalid request %s"):format(config.webroot .. request.uri))
+	client:send("HTTP/1.1 403 Forbidden\r\nServer: Ladle\r\n")
+	client:send("Content-Type: text/plain\r\n\r\n")
+	client:send("403 Forbidden\r\n")
+	return
+  end
+  
+  if not ladleutil.fileExists(config.webroot .. folder .. request.uri)
+  then
+	-- TODO : link to ladle's generic err
+	ladleutil.trace(("luascript: %s not found"):format(config.webroot .. request.uri))
+	client:send("HTTP/1.1 404 Not Found\r\nServer: Ladle\r\n")
+	client:send("Content-Type: text/plain\r\n\r\n")
+	client:send("404 Not Found\r\n")
+	return
+  end
 	
-	--local cdir = lfs.currentdir()
-	--lfs.chdir(config.webroot)
-	luascript.handleIt(config.webroot .. folder .. request.uri, Env)
-	client:send(Env.__tmp_output_buffer)
-	--lfs.chdir(cdir)
+  --local cdir = lfs.currentdir()
+  --lfs.chdir(config.webroot)
+  luascript.handleIt(config.webroot .. folder .. request.uri, Env)
+  client:send(Env.__tmp_output_buffer)
+  --lfs.chdir(cdir)
 end
 function dgatecgi.match(filename)
 	return (filename:match("dgate.exe") ~= nil) or (filename:match("dgate") ~= nil)

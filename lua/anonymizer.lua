@@ -46,6 +46,7 @@
 -- 20260119	mvh	Escaped - in dd-mm-yyyy, yyyy-mm-dd sanitiser
 -- 20260806	mvh	Allow element by group and number, but only in TagsToKeep, e.g. "ffff" vs "ffffcafe"
 -- 20260913	mvh	Missing end in processing group
+-- 20261221 	mvh	Protect against ; in script parameters (mmd U14)
 
 local scriptversion = "1.5; date 20260913"
 
@@ -135,14 +136,14 @@ function anonymize(config, newid, newname, stage, dateoffset)
   
   -- modify and log modified object, possibly for stage 2 anonymization with named keys
   if config.logmodified then f:write("===== MODIFIED DICOM DATA =====\n") end
-  if stage~='' then
+  if stage~='' and not string.find(stage, ';', 1, true) then		-- mmd U14
     script('newuids stage ' .. stage);
     if config.logmodified then f:write("Generated new UIDs stage "..stage.."\n") end
   else
     script('newuids')
     if config.logmodified then f:write("Generated new UIDs\n") end
   end
-  if dateoffset~='' then
+  if dateoffset~='' and not string.find(dateoffset, ';', 1, true) then -- mmd U14
     script('offset dates ' .. dateoffset);
     if config.logmodified then f:write("Offset dates by "..dateoffset.."days\n") end
   end

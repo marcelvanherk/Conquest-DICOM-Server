@@ -25,7 +25,7 @@
 20250701	mvh	Added error messages and connection retries
 20250702	mvh	Fixed connection retry for Linux; fix small mistake
 20260912	mvh	Corrected dates in update
-
+20261221	mmd	Fixed that Socket::Accept closed listening socket on every accept() error (mmd U30)
 */
 
 /****************************************************************************
@@ -349,16 +349,45 @@ BOOL	Socket	::	Accept()
 	if(!ListenSocketfd)
 		return ( FALSE );
 
-	Size = sizeof(struct sockaddr_in);
-	Socketfd = accept(ListenSocketfd, (struct sockaddr *) &sa, &Size);
-	if(Socketfd>0)
-		{
-		Connected = TRUE;
+//	Size = sizeof(struct sockaddr_in);			// mmd U30
+//	Socketfd = accept(ListenSocketfd, (struct sockaddr *) &sa, &Size);
+//	if(Socketfd>0)
+//		{
+//		Connected = TRUE;
+
+	for (;;)
+ 		{
+		Size = sizeof(struct sockaddr_in);
+		Socketfd = accept(ListenSocketfd, (struct sockaddr *) &sa, &Size);
+		if(Socketfd>0)
+			{
+			Connected = TRUE;
 
 DicomError(DCM_ERROR_DEBUG, "Connected by address: %08x", sa.sin_addr.s_addr);
 
-		return ( TRUE );
-		}
+			return ( TRUE );
+			}
+			
+		// mmd U30
+		// Only give up (and close the listening socket) when that socket itself is unusable.
+		// Transient errors (EMFILE, ENFILE, ENOBUFS, ENOMEM, ECONNABORTED, EINTR, ...) must not
+		// stop the server: wait a little and try again.
+		int err = GetLinkError();
+#ifdef	WINDOWS
+		if (err==WSAENOTSOCK || err==WSAEINVAL || err==WSANOTINITIALISED || err==WSAEINTR)
+			break;
+#else
+		if (err==EBADF || err==EINVAL || err==ENOTSOCK || err==EOPNOTSUPP || err==EFAULT)
+			break;
+#endif
+		Socketfd = 0;
+#ifdef	WINDOWS
+		Sleep(100);
+#else
+		struct timespec ts; ts.tv_sec=0; ts.tv_nsec=100000000; nanosleep(&ts, NULL);
+#endif
+ 		}
+		
 	//fprintf(stderr, "Error (accept) : %d\n", errno);
 	closesocket(ListenSocketfd);
 	Listened = 0;

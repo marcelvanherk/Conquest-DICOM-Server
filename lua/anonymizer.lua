@@ -48,7 +48,7 @@
 -- 20260913	mvh	Missing end in processing group
 -- 20261221 	mvh	Protect against ; in script parameters (mmd U14)
 
-local scriptversion = "1.5; date 20260913"
+local scriptversion = "1.5; date 20261221"
 
 function CRC32(val)
   return crc(tostring(val))

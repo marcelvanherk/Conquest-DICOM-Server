@@ -35,6 +35,7 @@
 --              Added samples for AllowedIPs and AllowOnlyMapped configuration
 -- mvh 20261220 Added -mN -iN and -ar/w/s/d flags to set MagDevices, ImportConverters and trusted access
 --              Added examples and change --recompile into -e (was -r is regen)
+-- mvh 20261222 Linux examples show -l to avoid dependency on luasocket; test luasocket; skip web question for -w
 
 --[[Note: auto installs packages; for Rocky Linux must do manual package install first:
 # assumes using built-in lua5.1/luasocket and built-in webserver
@@ -234,10 +235,10 @@ for k, v in ipairs(arg) do
     print('  -ad --accessDICOM access IPs (trusted IP address list using ,)')
     print('')
     print('example standard server with built in webserver and Lua:')
-    print('lua installer.lua -w 8080 -p 5678 -s CONQUESTSRV1 -ar "*" -r y -y')
+    print('lua installer.lua -l -w 8080 -p 5678 -s CONQUESTSRV1 -ar "*" -r y -y')
     print('')
     print('example read only server for data in /mnt/data:')
-    print('lua installer.lua -i0 reject -l -m1 /mnt/data -w 8080 -s MNTDATA -ar "*" -r y -y')
+    print('lua installer.lua -l -i0 reject -m1 /mnt/data -w 8080 -s MNTDATA -ar "*" -r y -y')
     print('')
     
     os.exit()
@@ -1482,8 +1483,8 @@ end
 if not luabuiltin then
   if pcall(function()require('socket') end) then
       print('[OK] lua-socket')
-    --else
-      --print('[ERROR] lua-socket')
+    else
+      print('[ERROR] lua-socket')
     end
   if pcall(function()require('iuplua') end) then
     print('[OK] iuplua')
@@ -1544,11 +1545,14 @@ if server then
           runquiet('sudo rm -R '..servername..'/data')
           runquiet('sudo mv '..servername..'_BACKUP/data/ '..servername..'/')
 	  print('[OK] Kept configuration acrnema.map, dgatesop.lst, dicom.ini, dicom.sql and data')
-          local y='Yes'
-          if not yflag then y=ask('Do you want to reinstall the newweb interface and dicom api? Yes/No: ') end
-	  if y=='Yes' then
-	    -- This one rm forces reinstall of /var/www/html/app/newweb and /var/www/html/api/dicom
-	    runquiet('sudo -S rm /var/www/html/app/newweb/dicom.ini')
+	  
+	  if not webbuiltin then
+            local y='Yes'
+            if not yflag then y=ask('Do you want to reinstall the newweb interface and dicom api? Yes/No: ') end
+	    if y=='Yes' then
+	      -- This one rm forces reinstall of /var/www/html/app/newweb and /var/www/html/api/dicom
+	      runquiet('sudo -S rm /var/www/html/app/newweb/dicom.ini')
+	    end
 	  end
 	end
       else

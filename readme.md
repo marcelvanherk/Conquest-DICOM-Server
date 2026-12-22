@@ -8,7 +8,7 @@ Its USP is simplicity for starters, speed for serious users, and endless configu
 
 [Download current stable release 1.5.0h] (http://natura-ingenium.nl/dicomserver/dicomserver150h.zip)
 
-The commit corresponding to 1.5.0g (prior to the readme) is here: https://github.com/marcelvanherk/Conquest-DICOM-Server/tree/777e72736f34ce93bfebc3c390dad0185434486b
+The commit corresponding to 1.5.0h (prior to the readme) is here: https://github.com/marcelvanherk/Conquest-DICOM-Server/tree/777e72736f34ce93bfebc3c390dad0185434486b](https://github.com/marcelvanherk/Conquest-DICOM-Server/commit/d144c0cb8202e55c6624a01425efe685f53de42d
 
 **Conquest DICOM Server** is a group effort and I would like to thank Mark Oskin for the initial library; Lambert Zijp for years of development while at NKI, especially fixing bugs in the transport layers, and adding initial jpeg codecs; Lennert Ploeger for optimising the array implementation and the Delphi exe launcher; Bruce Barton for greatly extending compression and decompression, many many bug fixes and startup code; and Luiz Oliveira for enthousiastically helping developing WEBDicom, providing a sample webDICOM/Cornerstone based viewer, and endless bug finding. Marcin Makalowski (DivNet/MakeIT divinus) has helped written the IP matching code for access control in 1.5.0h, and has written the DICOMWeb streaming code in Ladle. In this version many people helped with security enhancements.
 

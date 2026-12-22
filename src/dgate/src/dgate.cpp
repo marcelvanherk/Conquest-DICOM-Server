@@ -1311,7 +1311,10 @@ Spectra0013 Wed, 5 Feb 2014 16:57:49 -0200: Fix cppcheck bugs #8 e #9
 20261221	mvh	Further improve security of 7za call (mmd U19)
 20261221	mvh	Add %# as escaped ", avoid ; escape " and avoid buffer
 			overflow in luaSeqnewindex and luaGlobalNewIndex (mmd U18)
-20261221	mvh	---- RELEASE 1.5.0h
+20261222	mvh	Check sop in bridge filename generation (mmd U11), protect data (mmd U18 U19)
+20261222	mvh	Add ca_script check to export:, movepatient:, movestudy:,. moveaccession:, movestudies:, 
+			moveseries:, modifystudy:, modifyseries:, modifer:, attachfile:, and move:
+20261222	mvh	---- RELEASE 1.5.0h
 
 ENDOFUPDATEHISTORY
 */
@@ -3198,6 +3201,7 @@ class	MyBridgeStorage	:	public UnknownStorage
 			Filename[i]   = PATHSEPCHAR;
 			Filename[i+1] = 0;
 			SearchDICOMObject(DDO, "0008,0018", Filename+i+1);
+			if (strstr(Filename+i+1, "..")) strcpy(Filename+i+1, "invalid"); // related to mmd U11
 
 			SaveDICOMDataObject(Filename, DDO);
 			DDO->Reset();
@@ -3240,6 +3244,7 @@ DICOMDataObject *LoadForBridge(char *stsesop, char *ae)
 		i = strlen(Filename);
 		Filename[i]   = PATHSEPCHAR;
 		Filename[i+1] = 0;
+		if (strstr(sop, "..")) strcpy(sop, "invalid"); // related to mmd U11
 		strcat(Filename, sop);
 		p=PDU.LoadDICOMDataObject(Filename);
 		unlink(Filename);
@@ -4205,7 +4210,7 @@ AddImageFile(char *filename, char *NewPatid, ExtendedPDU_Service *PDU, Database	
 	int L=p?strlen(p):0;
 
 	// compressed file support using 7za.exe
-	if (p && q && q[L]=='.' && s==NULL)
+	if (p && q && q[L]=='.' && s==NULL && strlen(filename)<400)	// mmd U19
 		{ 
 		char line[1000], dir[512];
 
@@ -4581,7 +4586,7 @@ BOOL AttachFile(char *filename, char *script, char *rFilename, ExtendedPDU_Servi
 	// char *s = strchr(filename, '"');
  	char *s = (char *)strpbrk(filename, SAFE7ZA_BADCHARS);		// mmd U19
 
-	if (p && q && q[L]=='.' && s==NULL)
+	if (p && q && q[L]=='.' && s==NULL && strlen(filename)<400)	// mmd U19
 		{ 
 		char line[1000], dir[512];
 
@@ -9091,7 +9096,8 @@ static char uploadedfile[256];
       { // sprintf(script, "set %s to \"%s\"", lua_tostring(L,2), lua_tostring(L,3));
         char temp[1024];
         int i,j;
-        strcpy(temp, lua_tostring(L,3));
+        strncpy(temp, lua_tostring(L,3), sizeof(temp));	// mmd U18
+	temp[sizeof(temp)-1]=0;
 	sprintf(script, "set %s to \"", lua_tostring(L,2));
 	for (i=0, j=strlen(script); i<strlen(temp) && j<sizeof(script)-4; i++)  // mmd U18
 	{ if (temp[i]=='%')
@@ -22541,6 +22547,10 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 	            u1 = strchr(q, ',');
 		    if (u1) *u1++=0;			// points after optional 3rd comma
 
+		    if (u1!=NULL && *u1!=0)		// mmd U1
+		    { if (!checkaccess(ca_script, ConnectedIP)) return false;
+		    }
+
 		    if (DcmMove(q, SilentText+12, p, "", "", "", "", "", "", "", "", 6, u1?u1:blank, Thread))
 		      sprintf(Response, "1 Move failed from %s to %s", SilentText+12, p);
 		    else
@@ -22572,7 +22582,11 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 		      else
 			r1 = blank;
 		      
-		      if (DcmMove(r1, SilentText+10, p, q, "", "", "", "", "", "", "", 7, u1?u1:blank, Thread))
+		      if (u1!=NULL && *u1!=0)		// mmd U1
+		      { if (!checkaccess(ca_script, ConnectedIP)) return false;
+		      }
+
+  		      if (DcmMove(r1, SilentText+10, p, q, "", "", "", "", "", "", "", 7, u1?u1:blank, Thread))
 			sprintf(Response, "1 Move failed from %s to %s", SilentText+10, p);
 		      else
 		      { MoveStudyFromGui++;
@@ -22603,6 +22617,10 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 		      else
 			r1 = blank;
 		      
+		      if (u1!=NULL && *u1!=0)		// mmd U1
+		      { if (!checkaccess(ca_script, ConnectedIP)) return false;
+		      }
+
 		      // 7777 is a magic number
 		      if (DcmMove(r1, SilentText+14, p, q, "", "", "", "", "", "", "", 7777, u1?u1:blank, Thread))
 			sprintf(Response, "1 Move failed from %s to %s", SilentText+14, p);
@@ -22625,6 +22643,10 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 		    { *q++=0;				// points after 2nd comma
 	              u1 = strchr(q, ',');
 		      if (u1) *u1++=0;			// points after optional 3rd comma
+
+		      if (u1!=NULL && *u1!=0)		// mmd U1
+		      { if (!checkaccess(ca_script, ConnectedIP)) return false;
+		      }
 
 		      if (DcmMove("", SilentText+12, p, "", "", "", "", q, "", "", "", 8, u1?u1:blank, Thread))
 			sprintf(Response, "1 Move failed from %s to %s", SilentText+12, p);
@@ -22662,6 +22684,10 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 		      else
 		        r1 = blank;
 		  
+		      if (u1!=NULL && *u1!=0)		// mmd U1
+		      { if (!checkaccess(ca_script, ConnectedIP)) return false;
+		      }
+
 		      if (DcmMove(r1, SilentText+11, p, t1, q, "", "", "", "", "", "", 9, u1?u1:blank, Thread))
 		        sprintf(Response, "1 Move failed from %s to %s", SilentText+11, p);
 		      else
@@ -22811,6 +22837,7 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 	if (memcmp(SilentText, "modifystudy:", 12)==0)
 		{
                 if (!checkaccess(ca_change, ConnectedIP)) return false;
+                if (!checkaccess(ca_script, ConnectedIP)) return false;	// mmd U1
 		if (p) 					// study
 		{ *p++=0;				// points after 1st comma
 		  q = strchr(p, ',');			// script
@@ -22826,6 +22853,7 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 	if (memcmp(SilentText, "modifyseries:", 13)==0)
 		{
                 if (!checkaccess(ca_change, ConnectedIP)) return false;
+                if (!checkaccess(ca_script, ConnectedIP)) return false;	// mmd U1
 		if (p) 					// study
 		{ *p++=0;				// points after 1st comma
 		  q = strchr(p, ',');			// script
@@ -22841,6 +22869,7 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 	if (memcmp(SilentText, "modifier:", 9)==0)
 		{
                 if (!checkaccess(ca_change, ConnectedIP)) return false;
+                if (!checkaccess(ca_script, ConnectedIP)) return false;	// mmd U1
 		char *r=NULL, *r2=NULL, *r3=NULL;
 		if (p) 					// study
 		{ *p++=0;				// points after 1st comma
@@ -24704,6 +24733,7 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 	if (memcmp(SilentText, "attachfile:", 11)==0)
 		{
                 if (!checkaccess(ca_store, ConnectedIP)) return false;
+                if (!checkaccess(ca_script, ConnectedIP)) return false;	// mmd U1
 		char rFilename[1024];
 		if (p) *p++=0;
 		if ((vr = DCO.GetVR(0x9999,0x0402)))
@@ -24808,6 +24838,10 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 		  }
 		}
 
+                if (r3!=NULL && *r3!=0)		// mmd U1
+		{ if (!checkaccess(ca_script, ConnectedIP)) return false;
+		}
+
 		if (r2==NULL || *r2==0)
 		{ NewTempFile(tempfile, ".zip");
 		  r2 = tempfile;
@@ -24854,7 +24888,12 @@ BOOL ServerTask(char *SilentText, ExtendedPDU_Service &PDU, DICOMCommandObject &
 		    else r1=empty;
 		  }
 		}
-		if (q)
+
+		if (u1!=NULL && *u1!=0)		// mmd U1
+		{ if (!checkaccess(ca_script, ConnectedIP)) return false;
+		}
+
+   	        if (q)
 		{ if (DcmMove(q, SilentText+5, p, r1, r2, "", "", "", r3, "", "", 10, u1?u1:blank, Thread))
 		    sprintf(Response, "1 Move failed from %s to %s", SilentText+5, p);
 		  else

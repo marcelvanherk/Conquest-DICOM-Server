@@ -256,6 +256,7 @@ Spectra0015: Thu, 6 Mar 2014 15:34:35 -0300: Fix mismatched new/delete in dbsql.
 20261217	mvh	Catch SQL injection through modality and patient ID (mmd U5)
 20261218	mvh	Protect data (mmd U41 U8)
 20261221	mvh	Fix in U8 and protect series as well (mmd U8)
+20261222	mvh	Protect data in NewDeleteSopFromDB (mmd U41)
 */
 
 #define NCACHE 256
@@ -3198,7 +3199,8 @@ NewDeleteSopFromDB(char *pat, char *study, char *series, char *sop, Database &aD
 	int			ImageHasPat=0, SeriesHasPat=0, Index;
 	SQLLEN			sdword;
 
-	strcpy(PatString, pat);
+	strncpy(PatString, pat, sizeof(PatString));	// mmd U41
+	PatString[sizeof(PatString)-1]=0;
 	DICOM2SQLValue(PatString, sizeof(PatString)); // mvh 20110105
 
         // include patid (indexed) for speed; test for presence in database at series and image level (optional)
